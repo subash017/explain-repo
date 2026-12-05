@@ -4,6 +4,8 @@
 
 **Your coding agent gives you a narrated, animated tour of any codebase.**
 
+[![ci](https://github.com/subash017/explain-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/subash017/explain-repo/actions/workflows/ci.yml) ![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen) ![license MIT](https://img.shields.io/badge/license-MIT-blue)
+
 One command → one offline HTML file: an architecture map, one real flow traced end to end,
 and the actual source lines behind every sentence.
 
@@ -35,6 +37,8 @@ draw the boxes, walk one request through them, and point at the exact lines.
 - ✅ **Checked against the code.** Every code reference carries an *anchor*, a verbatim string that must appear in that line range. If the agent gets a line number wrong, the build fails instead of shipping a wrong explanation.
 - 🚪 **A "Start here" screen** with the best entry points for a first contribution.
 - 📦 **One self-contained HTML file.** It works offline. Commit it, host it on GitHub Pages, or attach it to an onboarding doc.
+- 🔗 **Links to any scene.** `index.html#scene-4` opens straight to that step, which is handy in code reviews and Slack threads.
+- 🎥 **A video export.** One command records a captioned MP4 (or GIF) you can post on X or LinkedIn.
 
 ## Install
 
@@ -68,9 +72,23 @@ The agent writes `explain-repo/story.json`, validates it against your code, and 
 
 Keyboard: `←` `→` change scenes · `space` play or pause · `m` mute
 
+### Post it
+
+```bash
+node ~/.claude/skills/explain-repo/scripts/export.mjs explain-repo/index.html --speed 1.6 --gif
+```
+
+This writes `explain-repo/tour.mp4` (and `tour.gif`): a silent video with the narration
+shown as highlighted captions, sized to fit X's 2:20 limit. It needs Playwright
+(`npm i -D playwright-core` is enough if you have Chrome) and ffmpeg. The script tells you
+if either is missing.
+
 ## How it works
 
 ```
+ scripts/scan.mjs             ← languages, tree, manifests, entry points,
+          │                       symbol index with line numbers
+          ▼
  your agent reads the repo
           │
           ▼
@@ -87,7 +105,8 @@ Keyboard: `←` `→` change scenes · `space` play or pause · `m` mute
 ```
 
 The agent writes the explanation, and the scripts check it against your code. The skill is
-[`SKILL.md`](SKILL.md) plus two zero-dependency Node scripts. Read them in five minutes.
+[`SKILL.md`](SKILL.md) plus a few small Node scripts with no dependencies (the optional
+video export uses Playwright). Read them in ten minutes.
 
 You can also run the scripts yourself on a hand-written story:
 
@@ -110,13 +129,22 @@ The format is documented in [`references/story-schema.md`](references/story-sche
 
 ## Roadmap
 
-- [ ] MP4 export, to post a tour on X or LinkedIn
+- [x] MP4/GIF export, to post a tour on X or LinkedIn
+- [x] Deep links to scenes
 - [ ] `/explain-repo pr 123`: tour a pull request instead of the whole repo
 - [ ] Natural offline voices (Kokoro) as an option
 - [ ] Explanations in languages other than English
 - [ ] GitHub Action: refresh the tour on every release
 
 Ideas and PRs welcome. See the issues.
+
+## Contributing
+
+```bash
+node --test        # 11 tests, no install needed
+```
+
+The best contributions are new example tours and fixes to the layout of unusual graphs.
 
 ## License
 

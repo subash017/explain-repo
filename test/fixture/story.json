@@ -1,0 +1,18 @@
+{
+  "repo": { "name": "fixture", "tagline": "A tiny app used by the tests." },
+  "components": [
+    { "id": "app", "label": "App", "kind": "entry", "files": ["src/app.py"] },
+    { "id": "store", "label": "Store", "kind": "core", "files": ["src/store.py"] },
+    { "id": "user", "label": "User", "kind": "external", "files": [] }
+  ],
+  "edges": [
+    { "id": "e1", "from": "user", "to": "app", "label": "request" },
+    { "id": "e2", "from": "app", "to": "store", "label": "get(key)" },
+    { "id": "e3", "from": "store", "to": "app", "label": "value" }
+  ],
+  "scenes": [
+    { "id": "s1", "title": "Overview", "narration": "This tiny app takes a request, looks up a key in a store, and returns the value. It exists only so the tests have something real to point at.", "focus": [] },
+    { "id": "s2", "title": "Handling a request", "narration": "The handle function builds a store, asks it for the key from the request, and wraps the answer in a dictionary. Note the </script> tag in this sentence, which must not break the page.", "focus": ["app", "store"], "flow": ["e1", "e2"], "code": [{ "file": "src/app.py", "lines": [4, 8], "anchor": "def handle(request):" }] },
+    { "id": "s3", "title": "The store", "narration": "The store is a dictionary behind a get method. It returns None for keys it does not know, so callers never see an exception for a missing key.", "focus": ["store"], "flow": ["e3"], "code": [{ "file": "src/store.py", "lines": [5, 6], "anchor": "return self._data.get(key)" }] }
+  ]
+}

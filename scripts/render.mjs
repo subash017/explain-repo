@@ -28,18 +28,36 @@ const comps = story.components;
 const edges = story.edges || [];
 const rank = Object.fromEntries(comps.map((c) => [c.id, 0]));
 const out = {};
-edges.forEach((e) => (out[e.from] ||= []).push(e.to));
+edges.forEach((e) => { if (e.from !== e.to) (out[e.from] ||= []).push(e); });
 const indeg = Object.fromEntries(comps.map((c) => [c.id, 0]));
-edges.forEach((e) => indeg[e.to]++);
-// Kahn-style relaxation, ignoring back edges (cycles) by capping iterations.
-for (let iter = 0; iter < comps.length; iter++) {
-  let changed = false;
-  for (const e of edges) {
-    if (e.from === e.to) continue;
-    if (rank[e.to] < rank[e.from] + 1 && rank[e.from] + 1 < comps.length) { rank[e.to] = rank[e.from] + 1; changed = true; }
+edges.forEach((e) => { if (e.from !== e.to) indeg[e.to]++; });
+// 1) find back edges with a DFS (entry points first, then sources, then declaration order) so cycles
+//    like "decorator -> context -> decorator" don't stretch the layout.
+const back = new Set();
+const state = {}; // 1 = on stack, 2 = done
+const topo = [];
+function dfs(id) {
+  state[id] = 1;
+  for (const e of out[id] || []) {
+    if (state[e.to] === 1) back.add(e);
+    else if (!state[e.to]) dfs(e.to);
   }
-  if (!changed) break;
+  state[id] = 2;
+  topo.push(id);
 }
+// roots: what you run (kind "entry") first, then true sources, then everything else
+[...comps.filter((c) => c.kind === 'entry'), ...comps.filter((c) => indeg[c.id] === 0), ...comps].forEach((c) => { if (!state[c.id]) dfs(c.id); });
+// 2) longest path over the remaining DAG, in topological order
+topo.reverse().forEach((id) => {
+  for (const e of out[id] || []) if (!back.has(e)) rank[e.to] = Math.max(rank[e.to], rank[id] + 1);
+});
+// 3) pull pure sources (e.g. external services, config) down next to what they feed
+comps.forEach((c) => {
+  if (indeg[c.id] === 0 && (out[c.id] || []).length) {
+    const targets = out[c.id].filter((e) => !back.has(e)).map((e) => rank[e.to]);
+    if (targets.length) rank[c.id] = Math.max(rank[c.id], Math.min(...targets) - 1);
+  }
+});
 comps.forEach((c) => { if (Number.isInteger(c.col)) rank[c.id] = c.col; });
 const cols = [];
 comps.forEach((c) => (cols[rank[c.id]] ||= []).push(c.id));

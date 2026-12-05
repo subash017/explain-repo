@@ -17,7 +17,10 @@ anchored to code that the validator can find.
 Work in this order. Do not skip the validator.
 
 1. **Read the repo** (budget: enough to explain it, not every file).
-   - README, top-level layout, package manifest / entry points.
+   - Start with `node <skill-dir>/scripts/scan.mjs --repo .` — languages, folder tree with
+     sizes, manifests and run commands, likely entry points, and a symbol index with line
+     numbers. Use `--symbols <file> ...` later to get exact lines for files you will cite.
+   - README, then the entry points the scan found.
    - Find the 1–3 entry points a user actually runs (CLI, `main`, server start, `train.py`…).
    - Pick **one golden path**: the single most important flow (a request, a training step,
      a command). Trace it file by file, recording exact `file:start-end` ranges.
@@ -33,7 +36,12 @@ Work in this order. Do not skip the validator.
    The renderer embeds the real code lines from disk, so snippets can never drift from
    the source.
 5. **Report** to the user: the path to `index.html`, the golden path in one line, and
-   any parts of the repo you deliberately left out.
+   any parts of the repo you deliberately left out. Scenes can be linked directly with
+   `index.html#scene-3`.
+6. **Optional — video.** If the user wants something to post, run
+   `node <skill-dir>/scripts/export.mjs explain-repo/index.html --speed 1.6` (needs Playwright
+   and ffmpeg; it says what is missing). It writes a silent, captioned `tour.mp4`; add `--gif`
+   for a GIF.
 
 `<skill-dir>` is the directory containing this SKILL.md.
 Requires only Node.js 18+. No npm install, no API keys.
