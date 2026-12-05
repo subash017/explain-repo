@@ -41,13 +41,13 @@ draw the boxes, walk one request through them, and point at the exact lines.
 Works with any agent that supports [Agent Skills](https://agentskills.io): Claude Code, Codex, Cursor, Gemini CLI, OpenCode and others.
 
 ```bash
-npx skills add subashjayakumar/explain-repo
+npx skills add subash017/explain-repo
 ```
 
 or manually (Claude Code):
 
 ```bash
-git clone https://github.com/subashjayakumar/explain-repo ~/.claude/skills/explain-repo
+git clone https://github.com/subash017/explain-repo ~/.claude/skills/explain-repo
 ```
 
 Requires Node.js 18+. Nothing else.

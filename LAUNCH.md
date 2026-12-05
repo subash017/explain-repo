@@ -5,7 +5,7 @@ then post the GIF everywhere on the same day.
 
 ## Before launch
 
-1. Publish the repo as `subashjayakumar/explain-repo`. If your GitHub handle is different,
+1. Publish the repo as `subash017/explain-repo`. If your GitHub handle is different,
    update `CREDIT_URL` in `scripts/render.mjs` and the install lines in the README.
 2. Enable GitHub Pages (Settings → Pages → main branch, root) so
    `https://<you>.github.io/explain-repo/examples/nanoGPT/` plays in the browser.
@@ -26,7 +26,7 @@ then post the GIF everywhere on the same day.
 > exact source lines. One offline HTML file. No API keys.
 >
 > Here's nanoGPT explained in 4 minutes 👇
-> [GIF] github.com/subashjayakumar/explain-repo
+> [GIF] github.com/subash017/explain-repo
 
 **LinkedIn**
 > Contributing to open source, the hardest part is the first hour: figuring out how

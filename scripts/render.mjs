@@ -8,7 +8,7 @@ import { parseArgs, loadStory, validateStory, readLines } from './story.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Where the "made with explain-repo" footer links. Change if you fork.
-const CREDIT_URL = 'https://github.com/subashjayakumar/explain-repo';
+const CREDIT_URL = 'https://github.com/subash017/explain-repo';
 const args = parseArgs(process.argv.slice(2));
 const storyPath = args._[0] || 'explain-repo/story.json';
 const repoDir = path.resolve(args.repo || '.');
