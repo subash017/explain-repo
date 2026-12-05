@@ -11,7 +11,7 @@ No API keys. No account. No upload. It runs inside the agent you already use.
 
 ![explain-repo walking through nanoGPT](docs/demo.gif)
 
-[**▶ Watch the nanoGPT tour**](examples/nanoGPT/index.html) · [Install](#install) · [How it works](#how-it-works)
+[**▶ Watch the nanoGPT tour**](https://subash017.github.io/explain-repo/examples/nanoGPT/) · [Install](#install) · [How it works](#how-it-works)
 
 </div>
 
@@ -102,7 +102,9 @@ The format is documented in [`references/story-schema.md`](references/story-sche
 
 | Repo | Tour |
 |---|---|
-| [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) | [examples/nanoGPT](examples/nanoGPT/index.html) |
+| [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) | [▶ nanoGPT](https://subash017.github.io/explain-repo/examples/nanoGPT/), training a GPT end to end |
+| [karpathy/micrograd](https://github.com/karpathy/micrograd) | [▶ micrograd](https://subash017.github.io/explain-repo/examples/micrograd/), backprop in 150 lines |
+| [comet-ml/opik](https://github.com/comet-ml/opik) (Python SDK) | [▶ Opik](https://subash017.github.io/explain-repo/examples/opik-python-sdk/), how `@opik.track` becomes a trace |
 
 **Made a tour of a well-known repo?** Open a PR adding it to `examples/`. Good tours get featured here.
 
