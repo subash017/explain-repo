@@ -1,18 +1,47 @@
 {
-  "repo": { "name": "fixture", "tagline": "A tiny app used by the tests." },
+  "repo": { "name": "fixture", "tagline": "A tiny lookup service used by the tests." },
   "components": [
-    { "id": "app", "label": "App", "kind": "entry", "files": ["src/app.py"] },
-    { "id": "store", "label": "Store", "kind": "core", "files": ["src/store.py"] },
-    { "id": "user", "label": "User", "kind": "external", "files": [] }
+    { "id": "app", "label": "Front desk", "icon": "🛎️", "plain": "Receives each question and hands back an answer.", "files": ["src/app.py"], "kind": "core" },
+    { "id": "store", "label": "Memory", "icon": "🗄️", "plain": "Remembers facts and looks them up by name.", "files": ["src/store.py"], "kind": "core" },
+    { "id": "user", "label": "Visitor", "icon": "🙂", "plain": "The person or system asking a question.", "files": [], "kind": "external" }
   ],
   "edges": [
-    { "id": "e1", "from": "user", "to": "app", "label": "request" },
-    { "id": "e2", "from": "app", "to": "store", "label": "get(key)" },
-    { "id": "e3", "from": "store", "to": "app", "label": "value" }
+    { "id": "e1", "from": "user", "to": "app", "label": "asks" },
+    { "id": "e2", "from": "app", "to": "store", "label": "looks up" }
+  ],
+  "relies_on": [
+    { "icon": "📒", "label": "Built-in data", "plain": "Facts live in a small notebook that ships with the product.", "evidence": [{ "file": "src/store.py", "lines": [2, 3], "anchor": "\"hello\": \"world\"" }] }
   ],
   "scenes": [
-    { "id": "s1", "title": "Overview", "narration": "This tiny app takes a request, looks up a key in a store, and returns the value. It exists only so the tests have something real to point at.", "focus": [] },
-    { "id": "s2", "title": "Handling a request", "narration": "The handle function builds a store, asks it for the key from the request, and wraps the answer in a dictionary. Note the </script> tag in this sentence, which must not break the page.", "focus": ["app", "store"], "flow": ["e1", "e2"], "code": [{ "file": "src/app.py", "lines": [4, 8], "anchor": "def handle(request):" }] },
-    { "id": "s3", "title": "The store", "narration": "The store is a dictionary behind a get method. It returns None for keys it does not know, so callers never see an exception for a missing key.", "focus": ["store"], "flow": ["e3"], "code": [{ "file": "src/store.py", "lines": [5, 6], "anchor": "return self._data.get(key)" }] }
+    {
+      "id": "s1", "kind": "what", "title": "What this does",
+      "narration": "This is a small lookup service. A visitor asks a question using a short name, and the service answers with whatever it remembers about that name. It is deliberately tiny, so every claim here can be checked.",
+      "focus": [],
+      "evidence": [{ "file": "src/app.py", "lines": [4, 5], "anchor": "def handle(request):" }]
+    },
+    {
+      "id": "s2", "kind": "parts", "title": "The two parts",
+      "narration": "Two parts do all the work. The front desk receives each question and decides what to ask. The memory holds the facts and finds the right one. Visitors only ever talk to the front desk, never the memory.",
+      "focus": ["app", "store"], "flow": ["e2"],
+      "evidence": [{ "file": "src/store.py", "lines": [1, 1], "anchor": "class Store:" }]
+    },
+    {
+      "id": "s3", "kind": "example", "title": "One question, start to finish",
+      "narration": "Say a visitor asks about the name hello. The front desk passes that name to the memory. The memory finds the matching fact, which is the word world, and the front desk hands that answer straight back.",
+      "focus": ["user", "app", "store"], "flow": ["e1", "e2"],
+      "evidence": [{ "file": "src/app.py", "lines": [4, 8], "anchor": "def handle(request):" }]
+    },
+    {
+      "id": "s4", "kind": "relies_on", "title": "What it depends on",
+      "narration": "The service does not rely on any outside company or database. Its facts sit in a small notebook that ships with the product itself, so it works the same everywhere and nothing extra needs to be set up or paid for.",
+      "focus": ["store"],
+      "evidence": [{ "file": "src/store.py", "lines": [2, 3], "anchor": "\"hello\": \"world\"" }]
+    },
+    {
+      "id": "s5", "kind": "recap", "title": "In short",
+      "narration": "To recap, this is a tiny service with a front desk and a memory. Visitors ask by name, the memory looks the name up, and the answer comes back. If a name is unknown, the visitor simply gets an empty answer.",
+      "focus": [],
+      "evidence": [{ "file": "src/store.py", "lines": [5, 6], "anchor": "return self._data.get(key)" }]
+    }
   ]
 }

@@ -17,4 +17,5 @@ if (errors.length) {
   console.log(`\n${errors.length} error(s). Fix them and re-run.`);
   process.exit(1);
 }
-console.log(`OK — ${stats.components} components, ${stats.scenes} scenes, ~${stats.minutes} min narration`);
+const mmss = `${Math.floor(stats.seconds / 60)}:${String(stats.seconds % 60).padStart(2, '0')}`;
+console.log(`OK — ${stats.components} parts, ${stats.scenes} scenes, ${stats.words} words, ~${mmss}`);
