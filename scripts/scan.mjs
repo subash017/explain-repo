@@ -4,8 +4,10 @@
 //   node scan.mjs [--repo .] [--depth 2] [--symbols file1 file2 ...]
 //
 // Prints: languages, folder tree with file/line counts, manifests and their run
-// commands, likely entry points, and a symbol index (classes/functions with line
-// numbers) for the entry points, or for the files passed to --symbols.
+// commands, likely entry points, outside services (settings for keys/addresses,
+// docker-compose services, outside-service packages, web hosts, graphics card use)
+// with file:line, and a symbol index (classes/functions with line numbers) for the
+// entry points, or for the files passed to --symbols.
 // Zero dependencies. Uses `git ls-files` when available so ignored files are skipped.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +26,7 @@ const LANG = { py: 'Python', js: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScri
 
 let files;
 try {
-  files = execFileSync('git', ['-C', repo, 'ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean);
+  files = execFileSync('git', ['-C', repo, 'ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
 } catch {
   files = [];
   (function walk(dir) {
@@ -105,6 +107,73 @@ if (!entries.length) console.log('(none detected — check manifests and README)
 // ---- largest source files (where the logic usually lives)
 console.log('\n## largest source files');
 code.filter(({ f }) => !/(^|\/)(test|tests|__tests__|spec)\//.test(f)).sort((a, b) => b.n - a.n).slice(0, 12).forEach(({ f, n }) => console.log(`- ${f} (${n})`));
+
+// ---- outside services: evidence candidates for story.json relies_on
+// Settings that look like keys or addresses, docker-compose services, web hosts the code
+// calls, and well-known outside-service packages. Hints only: confirm each in the code.
+console.log('\n## Outside services (candidates for relies_on — confirm each in the code)');
+const ENV_RE = /(?:os\.environ(?:\.get)?\s*[[(]\s*|os\.getenv\s*\(\s*|getenv\s*\(\s*|process\.env\[\s*|env::var\s*\(\s*|Getenv\s*\(\s*|ENV\[\s*|ENV\.fetch\s*\(\s*)['"]([A-Za-z_][A-Za-z0-9_]*)['"]|process\.env\.([A-Za-z_][A-Za-z0-9_]*)|import\.meta\.env\.([A-Za-z_][A-Za-z0-9_]*)/g;
+const ENV_NAME = /KEY|TOKEN|URL|URI|SECRET|PASSWORD/i;
+const URL_RE = /https:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi;
+const BORING_HOST = /(^|\.)(localhost|example\.(com|org|net)|w3\.org|json-schema\.org|schema\.org|apache\.org|opensource\.org|gnu\.org|creativecommons\.org|mozilla\.org|python\.org|nodejs\.org|stackoverflow\.com|wikipedia\.org|readthedocs\.io|shields\.io|githubusercontent\.com|github\.com|gitlab\.com|npmjs\.com|pypi\.org)$/i;
+const SDKS = [
+  [/^openai\b/, 'OpenAI (paid AI service, needs a key)'], [/^anthropic\b|^@anthropic-ai\//, 'Anthropic (paid AI service, needs a key)'],
+  [/^boto3\b|^botocore\b|^@aws-sdk\/|^aws-sdk$/, 'Amazon Web Services'], [/^stripe\b/, 'Stripe (payments)'],
+  [/^google\.cloud\b|^@google-cloud\//, 'Google Cloud'], [/^firebase\b|^firebase_admin\b|^firebase-admin$/, 'Firebase (Google)'],
+  [/^supabase\b|^@supabase\//, 'Supabase (hosted database)'], [/^redis\b|^ioredis$/, 'Redis (a separate data store that must be running)'],
+  [/^psycopg2?\b|^asyncpg\b|^pg$/, 'PostgreSQL (a separate database that must be running)'], [/^pymongo\b|^motor\b|^mongodb$|^mongoose$/, 'MongoDB (a separate database that must be running)'],
+  [/^requests\b|^httpx\b|^aiohttp\b|^axios$|^node-fetch$/, 'Makes web calls (check which hosts)'], [/^huggingface_hub\b|^@huggingface\//, 'Hugging Face (downloads shared models or data)'],
+  [/^tiktoken\b/, 'tiktoken (downloads OpenAI word lists on first use)'],
+];
+const GPU_RE = /torch\.cuda\b|\.cuda\(\)|device\s*=\s*['"]cuda/;
+const svc = { settings: new Map(), compose: [], hosts: new Map(), sdks: new Map(), gpu: null };
+const note = (map, key, where) => { const e = map.get(key); if (e) e.n++; else map.set(key, { where, n: 1 }); };
+const notTest = (f) => !/(^|\/)(test|tests|__tests__|spec)\//.test(f) && !/(^|\/)test_[^/]*$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$/.test(f);
+const isEnvExample = (f) => /(^|\/)\.env(\.[\w-]+)?$/.test(f) && /example|sample|template|dist/.test(f);
+for (const { f, ext, n } of info) {
+  const isCode = LANG[ext] && ext !== 'ipynb';
+  if (!n || !(isCode || isEnvExample(f))) continue;
+  const s = read(f);
+  if (s == null) continue;
+  s.split('\n').forEach((l, i) => {
+    const where = `${f}:${i + 1}`;
+    if (isEnvExample(f)) { const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(l); if (m && ENV_NAME.test(m[1])) note(svc.settings, m[1], where); return; }
+    if (!notTest(f)) return;
+    for (const m of l.matchAll(ENV_RE)) { const k = m[1] || m[2] || m[3]; if (ENV_NAME.test(k)) note(svc.settings, k, where); }
+    for (const m of l.matchAll(URL_RE)) { const h = m[1].toLowerCase().replace(/\.$/, ''); if (!BORING_HOST.test(h)) note(svc.hosts, h, where); }
+    const imp = /(?:require\(\s*|from\s+|import\s+)['"]([^'"]+)['"]/.exec(l) || /^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/.exec(l);
+    if (imp) {
+      const mod = imp[1] || imp[2] || imp[3];
+      const hit = SDKS.find(([re]) => re.test(mod));
+      if (hit) note(svc.sdks, hit[1], where);
+    }
+    if (!svc.gpu && GPU_RE.test(l)) svc.gpu = where;
+  });
+}
+for (const m of manifests.filter((x) => /docker-compose\.ya?ml$/.test(x))) {
+  const lines = (read(m) || '').split('\n');
+  const at = lines.findIndex((l) => /^services:\s*$/.test(l));
+  if (at < 0) continue;
+  for (let i = at + 1; i < lines.length && !/^\S/.test(lines[i]); i++) {
+    const sm = /^ {2}([\w.-]+):\s*$/.exec(lines[i]);
+    if (!sm) continue;
+    let image = '';
+    for (let j = i + 1; j < lines.length && !/^ {0,2}\S/.test(lines[j]); j++) { const im = /^\s+image:\s*['"]?([^'"\s]+)/.exec(lines[j]); if (im) { image = im[1]; break; } }
+    svc.compose.push(`- ${sm[1]}${image ? ` (image ${image})` : ''} — ${m}:${i + 1}`);
+  }
+}
+const list = (title, map) => {
+  if (!map.size) return;
+  console.log(`${title}:`);
+  [...map].sort((a, b) => b[1].n - a[1].n).slice(0, 12).forEach(([k, { where, n }]) => console.log(`- ${k} — ${where}${n > 1 ? ` (+${n - 1} more)` : ''}`));
+  if (map.size > 12) console.log(`… ${map.size - 12} more`);
+};
+list('settings that look like keys or addresses', svc.settings);
+if (svc.compose.length) { console.log('docker-compose services (must be running):'); svc.compose.slice(0, 12).forEach((x) => console.log(x)); }
+list('outside-service packages', svc.sdks);
+list('web hosts named in code', svc.hosts);
+if (svc.gpu) console.log(`graphics card (CUDA) used — ${svc.gpu}`);
+if (!svc.settings.size && !svc.compose.length && !svc.sdks.size && !svc.hosts.size && !svc.gpu) console.log('(none found — it may run entirely on its own; check the README)');
 
 // ---- symbol index
 const SYM = [

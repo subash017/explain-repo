@@ -10,7 +10,8 @@
     { "id": "e2", "from": "app", "to": "store", "label": "looks up" }
   ],
   "relies_on": [
-    { "icon": "📒", "label": "Built-in data", "plain": "Facts live in a small notebook that ships with the product.", "evidence": [{ "file": "src/store.py", "lines": [2, 3], "anchor": "\"hello\": \"world\"" }] }
+    { "icon": "📒", "label": "Built-in data", "plain": "Facts live in a small notebook that ships with the product.", "evidence": [{ "file": "src/store.py", "lines": [5, 6], "anchor": "\"hello\": \"world\"" }] },
+    { "icon": "🔗", "label": "Shared address", "plain": "An optional web address setting for a shared copy of the facts.", "evidence": [{ "file": "src/store.py", "lines": [7, 7], "anchor": "STORE_URL" }] }
   ],
   "scenes": [
     {
@@ -23,7 +24,7 @@
       "id": "s2", "kind": "parts", "title": "The two parts",
       "narration": "Two parts do all the work. The front desk receives each question and decides what to ask. The memory holds the facts and finds the right one. Visitors only ever talk to the front desk, never the memory.",
       "focus": ["app", "store"], "flow": ["e2"],
-      "evidence": [{ "file": "src/store.py", "lines": [1, 1], "anchor": "class Store:" }]
+      "evidence": [{ "file": "src/store.py", "lines": [4, 4], "anchor": "class Store:" }]
     },
     {
       "id": "s3", "kind": "example", "title": "One question, start to finish",
@@ -33,15 +34,15 @@
     },
     {
       "id": "s4", "kind": "relies_on", "title": "What it depends on",
-      "narration": "The service does not rely on any outside company or online service. Its facts sit in a small notebook that ships with the product itself, so it works the same everywhere and nothing extra needs to be set up or paid for.",
+      "narration": "The service does not rely on any outside company. Its facts sit in a small notebook that ships with the product. It also reads one optional setting, a web address for a shared copy of the facts, but nothing needs to be paid for.",
       "focus": ["store"],
-      "evidence": [{ "file": "src/store.py", "lines": [2, 3], "anchor": "\"hello\": \"world\"" }]
+      "evidence": [{ "file": "src/store.py", "lines": [5, 6], "anchor": "\"hello\": \"world\"" }]
     },
     {
       "id": "s5", "kind": "recap", "title": "In short",
       "narration": "To recap, this is a tiny service with a front desk and a memory. Visitors ask by name, the memory looks the name up, and the answer comes back. If a name is unknown, the visitor simply gets an empty answer.",
       "focus": [],
-      "evidence": [{ "file": "src/store.py", "lines": [5, 6], "anchor": "return self._data.get(key)" }]
+      "evidence": [{ "file": "src/store.py", "lines": [9, 10], "anchor": "return self._data.get(key)" }]
     }
   ]
 }

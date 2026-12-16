@@ -154,6 +154,13 @@ test('scan finds the entry point and its symbols', () => {
   assert.match(out, /4 handle/);
 });
 
+test('scan lists outside services with file:line', () => {
+  const out = execFileSync('node', [path.join(scripts, 'scan.mjs'), '--repo', repo], { encoding: 'utf8' });
+  const section = out.split('## Outside services')[1];
+  assert.ok(section, 'has an Outside services section');
+  assert.match(section.split('\n## ')[0], /STORE_URL.*src\/store\.py:7/);
+});
+
 test('scene narration outside 20–50 words is an error', () => {
   assert.match(errorsOf((s) => { s.scenes[0].narration = 'Too short.'; }), /min 20/);
   assert.match(errorsOf((s) => { s.scenes[0].narration = 'word '.repeat(51); }), /max 50/);
