@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { audioMixArgs, longestScene } from '../scripts/export.mjs';
+import { audioMixArgs, longestScene, overLimit } from '../scripts/export.mjs';
 import { narrationHash, wordTimings } from '../scripts/voice.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +42,12 @@ test('audio is placed at each scene start', () => {
 
 test('the longest scene is named by timeline duration', () => {
   assert.equal(longestScene([{ id: 'a', duration: 5 }, { id: 'b', duration: 21 }, { id: 'c', duration: 9 }]).id, 'b');
+});
+
+test('the 135 s cap counts the 0.8 s tail', () => {
+  assert.ok(overLimit([{ id: 'a', start: 0, duration: 134.3 }]) > 135); // 134.3 + 0.8 = 135.1
+  assert.equal(overLimit([{ id: 'a', start: 0, duration: 134.2 }]), 0); // 135.0 exactly is allowed
+  assert.equal(overLimit([{ id: 'a', start: 0, duration: 100 }, { id: 'b', start: 100.8, duration: 20 }]), 0);
 });
 
 const hasTool = (c) => !spawnSync(c, ['-version']).error;

@@ -45,7 +45,16 @@ export function totalFrames(timeline) {
   return Math.ceil(FPS * (last.start + last.duration + TAIL));
 }
 
-function die(msg) { console.error(`ERROR ${msg}`); process.exit(1); }
+// Errors are thrown (never process.exit) so main() can clean up its temp dir and browser first.
+class ExportError extends Error {}
+function die(msg) { throw new ExportError(msg); }
+
+// Full output length is the voiced timeline plus the silent tail; the 2:15 cap covers all of it.
+export function overLimit(timeline) {
+  const last = timeline[timeline.length - 1];
+  const seconds = last ? last.start + last.duration + TAIL : 0;
+  return seconds > MAX_SECONDS ? seconds : 0;
+}
 
 function readData(html) {
   const m = /<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(fs.readFileSync(html, 'utf8'));
@@ -88,8 +97,8 @@ async function main() {
   ].filter(Boolean).find((p) => fs.existsSync(p));
   if (spawnSync('ffmpeg', ['-version']).error) die('ffmpeg is required to encode the video (brew install ffmpeg / apt install ffmpeg / winget install ffmpeg)');
 
-  const total = tl[tl.length - 1].start + tl[tl.length - 1].duration;
-  if (total > MAX_SECONDS) {
+  const total = overLimit(tl);
+  if (total) {
     const l = longestScene(tl);
     const title = (data.scenes.find((s) => s.id === l.id) || {}).title || l.id;
     console.log(`warn  the tour is ${Math.round(total)}s, over the ${MAX_SECONDS}s limit for most platforms. Longest scene: "${title}" (${l.id}, ${l.duration.toFixed(1)}s) — shorten its narration.`);
@@ -111,37 +120,50 @@ async function main() {
     const frames = totalFrames(tl);
     const base = outPath.replace(/\.mp4$/i, '');
     const written = {};
-    for (const name of formats) {
-      const f = FORMATS[name];
-      const file = `${base}${f.suffix}.mp4`;
-      const silent = path.join(tmp, `${name}-video.mp4`);
-      const ctx = await browser.newContext({ viewport: f.viewport, deviceScaleFactor: f.scale });
-      const page = await ctx.newPage();
-      await page.goto(`${pathToFileURL(html).href}${f.query}`);
-      await page.waitForFunction(() => window.__tourReady === true, null, { timeout: 30000 });
+    try {
+      for (const name of formats) {
+        const f = FORMATS[name];
+        const file = `${base}${f.suffix}.mp4`;
+        const silent = path.join(tmp, `${name}-video.mp4`);
+        const ctx = await browser.newContext({ viewport: f.viewport, deviceScaleFactor: f.scale });
+        let enc;
+        try {
+          const page = await ctx.newPage();
+          await page.goto(`${pathToFileURL(html).href}${f.query}`);
+          await page.waitForFunction(() => window.__tourReady === true, null, { timeout: 30000 });
 
-      const enc = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-        '-vf', `scale=${f.size.replace('x', ':')}:flags=lanczos`,
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), silent], { stdio: ['pipe', 'inherit', 'inherit'] });
-      const closed = new Promise((res) => enc.on('close', res));
-      enc.stdin.on('error', () => {});
-      process.stdout.write(`Recording ${name} (${frames} frames) `);
-      for (let k = 0; k < frames; k++) {
-        await page.evaluate((t) => window.__tour.seek(t), k / FPS);
-        const jpg = await page.screenshot({ type: 'jpeg', quality: 90 });
-        if (!enc.stdin.write(jpg)) await new Promise((res) => enc.stdin.once('drain', res));
-        if (k % 150 === 0) process.stdout.write('.');
+          enc = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+            '-vf', `scale=${f.size.replace('x', ':')}:flags=lanczos`,
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+          // If ffmpeg dies, stop feeding it instead of waiting for a 'drain' that never comes.
+          let dead = false;
+          const closed = new Promise((res) => enc.on('close', (code) => { dead = true; res(code); }));
+          enc.on('error', () => { dead = true; });
+          enc.stdin.on('error', () => { dead = true; });
+          const gone = new Promise((res) => { enc.once('close', res); enc.once('error', res); enc.stdin.once('error', res); enc.stdin.once('close', res); });
+          process.stdout.write(`Recording ${name} (${frames} frames) `);
+          for (let k = 0; k < frames && !dead; k++) {
+            await page.evaluate((t) => window.__tour.seek(t), k / FPS);
+            const jpg = await page.screenshot({ type: 'jpeg', quality: 90 });
+            if (dead) break;
+            if (!enc.stdin.write(jpg)) await Promise.race([new Promise((res) => enc.stdin.once('drain', res)), gone]);
+            if (k % 150 === 0) process.stdout.write('.');
+          }
+          if (!dead) enc.stdin.end();
+          if ((await closed) !== 0) die('ffmpeg failed while encoding the picture');
+          console.log(' done');
+        } finally {
+          if (enc && enc.exitCode === null && !enc.killed) enc.kill('SIGKILL');
+          await ctx.close().catch(() => {});
+        }
+
+        runFfmpeg(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file]);
+        written[name] = file;
+        console.log(`Wrote ${path.relative(process.cwd(), file)}`);
       }
-      enc.stdin.end();
-      if ((await closed) !== 0) die('ffmpeg failed while encoding the picture');
-      await ctx.close();
-      console.log(' done');
-
-      runFfmpeg(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file]);
-      written[name] = file;
-      console.log(`Wrote ${path.relative(process.cwd(), file)}`);
+    } finally {
+      await browser.close().catch(() => {});
     }
-    await browser.close();
 
     if (args.gif) {
       const src = written.landscape || written.vertical;
@@ -154,4 +176,10 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { await main(); }
+  catch (e) {
+    console.error(e instanceof ExportError ? `ERROR ${e.message}` : `ERROR export failed: ${String(e.message || e).split('\n')[0]}`);
+    process.exitCode = 1;
+  }
+}
