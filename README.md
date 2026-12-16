@@ -14,7 +14,7 @@ No API keys. No account. The voice runs on your own computer.
 
 ![explain-repo explaining nanoGPT](docs/demo.gif)
 
-[**▶ Watch the demo with sound**](docs/demo.mp4) · [Install](#install) · [Examples](#examples)
+[Install](#install) · [Examples](#examples)
 
 </div>
 
@@ -47,7 +47,7 @@ that answers three questions in about two minutes.
   Links to any scene with `index.html#scene-3`.
 - **Videos to share (optional).** A 16:9 MP4 and a 9:16 MP4, 1080p, with the voice and the
   captions. A short GIF if you want one.
-- **Plain words, checked.** The validator rejects file names, names from the code and a
+- **Plain words, checked.** The validator rejects code-style names (like file names and names_with_underscores) and a
   list of common engineering words unless they're explained in the same sentence.
 
 ## How it stays accurate
@@ -91,7 +91,8 @@ The agent scans the repo, writes `explain-repo/story.json`, checks it against th
 records the voice and writes `explain-repo/index.html`. Open it in a browser and press
 **Play**.
 
-The first time, the voice is installed and its model downloaded (about 100 MB, one time).
+The first time, the voice is installed and its model downloaded (a few hundred MB, one time;
+it can take several minutes). If that is cut off, run it again: finished scenes are kept.
 After that it works offline. If the download fails, you still get the page, with captions
 and your browser's built-in voice.
 
@@ -103,14 +104,23 @@ node ~/.claude/skills/explain-repo/scripts/export.mjs explain-repo/index.html
 
 This writes `explain-repo/tour.mp4` (16:9) and `explain-repo/tour-vertical.mp4` (9:16),
 both with sound. Use `--format landscape` or `--format vertical` for one, and `--gif` for a
-12-second GIF. It needs ffmpeg and Playwright with Chrome (`npm i -D playwright-core` is
-enough if Chrome is installed) and tells you if either is missing. It takes a few minutes
-per format. It won't make a silent video: if the voice wasn't recorded, it stops and says so.
+12-second GIF. It takes a few minutes per format.
+
+It needs ffmpeg and Playwright. Playwright is found next to the skill, in the folder you run
+it from, or in the skill's own tools folder. If it's missing, the command prints the exact
+line to run once:
+
+```bash
+npm install --prefix <tools folder it names> playwright-core
+```
+
+That uses your installed Google Chrome. No Chrome? Also run `npx playwright install chromium`.
+It won't make a silent video: if the voice wasn't recorded, it stops and says so.
 
 ## Requirements
 
 - **Node.js 18+** for the page. Nothing else to install by hand.
-- **First voice run:** downloads about 100 MB, one time.
+- **First voice run:** downloads a few hundred MB, one time.
 - **Video:** ffmpeg and Chrome as well.
 
 ## How it works
@@ -157,6 +167,8 @@ node scripts/render.mjs   path/to/story.json --repo path/to/repo --out tour.html
 | [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) | [▶ nanoGPT](https://subash017.github.io/explain-repo/examples/nanoGPT/): a computer learns to write like Shakespeare |
 | [karpathy/micrograd](https://github.com/karpathy/micrograd) | [▶ micrograd](https://subash017.github.io/explain-repo/examples/micrograd/): how a computer learns from its mistakes, in a tiny project |
 | [comet-ml/opik](https://github.com/comet-ml/opik) (Python SDK) | [▶ Opik](https://subash017.github.io/explain-repo/examples/opik-python-sdk/): keeping a record of what an AI app did |
+
+These preview pages use your browser's built-in voice; versions with the recorded narrator are coming.
 
 **Made a tour of a well-known repo?** Open a PR adding it to `examples/`.
 

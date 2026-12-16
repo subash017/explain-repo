@@ -33,11 +33,13 @@ is the product: a wrong explanation is worse than none.
    Fix every error and re-run until it prints `OK`. Never "fix" by deleting evidence or
    weakening an anchor. Rewrite jargon in plain words.
 5. **Voice:** `node <skill-dir>/scripts/voice.mjs explain-repo/story.json`
-   The first run installs the narrator (Kokoro, runs locally, about 100 MB, one time).
-   Tell the user it is downloading and carry on; don't ask. Later runs re-voice only
-   scenes whose narration changed. The default voice is `af_heart`; change it with
-   `--voice <id>`. If it fails (offline, install error), it prints one line why: keep
-   going. The page will use captions and the browser's voice instead.
+   The first run installs the narrator (Kokoro, runs locally, a few hundred MB, one time).
+   Say it's downloading the narrator voice, then run it — don't ask permission. The first
+   run can take several minutes: run it with a long timeout (10 minutes) or in the
+   background. If it is cut off, run it again; finished scenes are kept. Later runs
+   re-voice only scenes whose narration changed. The default voice is `af_heart`; change
+   it with `--voice <id>`. If it fails (offline, install error), it prints a short reason:
+   keep going. The page will use captions and the browser's voice instead.
 6. **Render:** `node <skill-dir>/scripts/render.mjs explain-repo/story.json --repo . --out explain-repo/index.html`
    It validates again and embeds `explain-repo/voice.json` if present. If you edited
    narration after voicing, run voice.mjs again first, or those scenes lose the recorded voice.
@@ -47,9 +49,13 @@ is the product: a wrong explanation is worse than none.
 8. **Optional — video.** If they want something to post or send:
    `node <skill-dir>/scripts/export.mjs explain-repo/index.html`
    writes `explain-repo/tour.mp4` (16:9) and `tour-vertical.mp4` (9:16) with sound.
-   `--format landscape|vertical`, `--gif` for a GIF. Needs ffmpeg and Playwright with
-   Chrome (`npm i -D playwright-core`); it says what is missing. It refuses to make a
-   silent video, so step 5 must have worked. Takes a few minutes per format.
+   `--format landscape|vertical`, `--gif` for a GIF. It takes a few minutes per format:
+   run it with a long timeout (10 minutes) or in the background. Needs ffmpeg and
+   Playwright. Playwright is found next to the skill, in the current folder, or in the
+   skill's own tools folder; if it is missing, export prints the exact command to run
+   once (`npm install --prefix <tools folder> playwright-core`; it uses the installed
+   Chrome, or also run `npx playwright install chromium`). It refuses to make a silent
+   video, so step 5 must have worked.
 
 Requires Node.js 18+. No API keys, no account.
 

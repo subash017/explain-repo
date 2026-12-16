@@ -76,6 +76,7 @@ A complete, valid example is `test/fixture/story.json`.
 
 **Edges**
 - `id` unique. `from` and `to` must be component ids.
+- `label` optional, at most 16 characters, checked for jargon.
 
 **relies_on**
 - At least one tile. Each needs `icon`, `label` (≤ 16), `plain` (≤ 80), both jargon-checked,
@@ -87,6 +88,8 @@ A complete, valid example is `test/fixture/story.json`.
 - `title` required, at most 40 characters. Title and narration are checked for jargon.
 - `narration` 20–50 words. Markdown or code symbols (`` ` * # ``) are a warning.
 - `focus` ids must be components; `flow` ids must be edges.
+- In a `parts` scene, a focused part whose label word isn't in the narration, or is named
+  out of `focus` order, is a warning (the page then can't light it at the right moment).
 - At least one `evidence` ref. More than 2 is a warning. `code` is an error (renamed to
   `evidence`).
 
