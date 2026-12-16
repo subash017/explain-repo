@@ -22,6 +22,13 @@ export function wordTimings(text, durationSec) {
   });
 }
 
+// The word that marks a part's moment in the parts scene: the longest word of its label,
+// lower-cased, letters and digits only. The page lights the part when a narration word starts with it.
+export function partKey(label) {
+  return String(label || '').split(/\s+/).map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))
+    .sort((a, b) => b.length - a.length)[0] || '';
+}
+
 export function wordCount(text) {
   return String(text).trim().split(/\s+/).filter(Boolean).length;
 }

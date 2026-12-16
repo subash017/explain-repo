@@ -245,3 +245,31 @@ test('validator reports jargon with its location', () => {
   assert.match(errorsOf((s) => { s.relies_on[0].plain = 'Uses a SDK.'; }), /relies_on\[0\].*jargon "SDK"/);
   assert.match(errorsOf((s) => { s.repo.tagline = 'A REST API.'; }), /repo\.tagline.*jargon "API"/);
 });
+
+test('a tagline with $ patterns renders as written', () => {
+  const tagline = "Shows prices in $' quickly.";
+  const html = renderFixture({ mutate: (s) => { s.repo.tagline = tagline; s.repo.name = "fix$&ture"; } });
+  assert.equal((html.match(/id="data"/g) || []).length, 1);
+  const d = JSON.parse(extractData(html));
+  assert.equal(d.repo.tagline, tagline);
+  assert.match(html, /<title>fix\$&amp;ture — explained<\/title>/);
+  assert.ok(html.includes(`<meta name="description" content="${tagline}">`));
+});
+
+test('edge labels are jargon-checked and capped at 16 chars', () => {
+  assert.match(errorsOf((s) => { s.edges[0].label = 'calls the API'; }), /edges\[0\] \(e1\).*jargon "API"/);
+  assert.match(errorsOf((s) => { s.edges[1].label = 'x'.repeat(17); }), /edges\[1\] \(e2\).*label "x+" is 17 chars \(max 16\)/);
+  assert.equal(errorsOf((s) => { s.edges[0].label = 'x'.repeat(16); }), '');
+});
+
+const warningsOf = (mutate) => { const s = load(); mutate(s); return validateStory(s, repo).warnings.join('\n'); };
+
+test('parts scene warns when a part is not named in focus order', () => {
+  assert.doesNotMatch(warningsOf(() => {}), /scenes\[1\]/);
+  const swapped = warningsOf((s) => { s.scenes[1].focus = ['store', 'app']; });
+  assert.match(swapped, /scenes\[1\] \(s2\).*"Front desk".*out of focus order/);
+  const missing = warningsOf((s) => { s.scenes[1].narration = s.scenes[1].narration.replace(/memory/gi, 'notebook'); });
+  assert.match(missing, /scenes\[1\] \(s2\).*"Memory".*not named in the narration/);
+  // a warning, never an error
+  assert.equal(errorsOf((s) => { s.scenes[1].focus = ['store', 'app']; }), '');
+});

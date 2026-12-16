@@ -363,7 +363,7 @@ const PARTS = D.scenes.map((s, i) => {
   const ids = s.focus.filter((id) => comp[id]); const ws = WORDS[i].map((w) => norm(w.w)); const d = TL[i].duration;
   let from = 0, ok = true;
   const found = ids.map((id) => {
-    const key = comp[id].label.split(/\s+/).map(norm).sort((a, b) => b.length - a.length)[0] || '';
+    const key = partKey(comp[id].label);
     const at = key.length > 2 ? ws.findIndex((w, j) => j >= from && w.startsWith(key)) : -1;
     if (at < 0) { ok = false; return null; }
     from = at + 1; return { id, t: Math.max(0, WORDS[i][at].t - 0.25) };

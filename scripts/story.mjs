@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { findJargon } from './jargon.mjs';
+import { partKey } from './timeline.mjs';
 
 export function parseArgs(argv) {
   const args = { _: [] };
@@ -123,6 +124,8 @@ export function validateStory(story, repoDir) {
     else edgeIds.add(e.id);
     if (!compIds.has(e.from)) err(w, `unknown from "${e.from}"`);
     if (!compIds.has(e.to)) err(w, `unknown to "${e.to}"`);
+    if (e.label && e.label.length > LIMITS.label) err(w, `label "${e.label}" is ${e.label.length} chars (max ${LIMITS.label})`);
+    jargon(w, e.label);
   });
 
   relies.forEach((r, i) => {
@@ -136,6 +139,23 @@ export function validateStory(story, repoDir) {
     else if (r.plain.length > LIMITS.plain) err(w, `plain is ${r.plain.length} chars (max ${LIMITS.plain})`);
     checkEvidenceList(w, r.evidence);
   });
+
+  // The page lights each focused part when the narration first says a word from its label,
+  // in focus order. Warn when that can't line up (the page then spreads the parts evenly).
+  const compById = Object.fromEntries(comps.filter((c) => c && c.id).map((c) => [c.id, c]));
+  const checkPartsOrder = (w, s) => {
+    const said = String(s.narration || '').trim().split(/\s+/).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
+    let prev = -1;
+    for (const id of s.focus || []) {
+      const c = compById[id];
+      if (!c || !c.label) continue;
+      const key = partKey(c.label);
+      const at = key.length > 2 ? said.findIndex((x) => x.startsWith(key)) : -1;
+      if (at < 0) warn(w, `part "${c.label}" is not named in the narration — say "${key}" so it lights up at the right moment`);
+      else if (at <= prev) warn(w, `part "${c.label}" is named out of focus order — name the parts in the order of "focus"`);
+      else prev = at;
+    }
+  };
 
   const sceneIds = new Set();
   const perScene = [];
@@ -157,6 +177,7 @@ export function validateStory(story, repoDir) {
     if ('code' in s) err(w, '"code" is no longer supported — use "evidence"');
     (s.focus || []).forEach((id) => { if (!compIds.has(id)) err(w, `focus: unknown component "${id}"`); });
     (s.flow || []).forEach((id) => { if (!edgeIds.has(id)) err(w, `flow: unknown edge "${id}"`); });
+    if (s.kind === 'parts') checkPartsOrder(w, s);
     checkEvidenceList(w, s.evidence);
   });
   ['example', 'relies_on'].forEach((k) => {

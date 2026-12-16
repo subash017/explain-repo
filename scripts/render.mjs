@@ -35,7 +35,7 @@ const out = {};
 edges.forEach((e) => { if (e.from !== e.to) (out[e.from] ||= []).push(e); });
 const indeg = Object.fromEntries(comps.map((c) => [c.id, 0]));
 edges.forEach((e) => { if (e.from !== e.to) indeg[e.to]++; });
-// 1) find back edges with a DFS (entry points first, then sources, then declaration order) so cycles
+// 1) find back edges with a DFS (sources first, then declaration order) so cycles
 //    like "decorator -> context -> decorator" don't stretch the layout.
 const back = new Set();
 const state = {}; // 1 = on stack, 2 = done
@@ -49,8 +49,8 @@ function dfs(id) {
   state[id] = 2;
   topo.push(id);
 }
-// roots: what you run (kind "entry") first, then true sources, then everything else
-[...comps.filter((c) => c.kind === 'entry'), ...comps.filter((c) => indeg[c.id] === 0), ...comps].forEach((c) => { if (!state[c.id]) dfs(c.id); });
+// roots: true sources first, then everything else
+[...comps.filter((c) => indeg[c.id] === 0), ...comps].forEach((c) => { if (!state[c.id]) dfs(c.id); });
 // 2) longest path over the remaining DAG, in topological order
 topo.reverse().forEach((id) => {
   for (const e of out[id] || []) if (!back.has(e)) rank[e.to] = Math.max(rank[e.to], rank[id] + 1);
@@ -123,9 +123,9 @@ const template = fs.readFileSync(path.join(here, 'template.html'), 'utf8');
 const timelineSrc = fs.readFileSync(path.join(here, 'timeline.mjs'), 'utf8').replace(/^export /gm, '');
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const html = template
-  .replace('__TITLE__', esc(`${story.repo.name} — explained`))
-  .replace('__DESC__', esc(story.repo.tagline))
-  .replace('__CREDIT__', CREDIT_URL)
+  .replace('__TITLE__', () => esc(`${story.repo.name} — explained`))
+  .replace('__DESC__', () => esc(story.repo.tagline))
+  .replace('__CREDIT__', () => CREDIT_URL)
   .replace('__TIMELINE__', () => timelineSrc)
   .replace('__DATA__', () => json);
 
