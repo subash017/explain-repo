@@ -104,7 +104,7 @@ async function loadDeps(dir) {
 export async function ensureVoiceDeps() {
   const dir = voiceDir();
   try { return await loadDeps(dir); } catch { /* not installed yet */ }
-  console.log('Installing the narrator voice (one time, about 100 MB)…');
+  console.log('Installing the narrator voice (a few hundred MB, one time)…');
   try { fs.mkdirSync(dir, { recursive: true }); }
   catch (e) { throw new Error(`cannot create ${dir} (${e.code || e.message})`); }
   const r = spawnSync('npm', ['install', '--no-save', '--no-audit', '--no-fund', '--prefix', dir,
@@ -118,6 +118,24 @@ export async function ensureVoiceDeps() {
 }
 
 // ---- main ---------------------------------------------------------------
+
+// Write via a temp file + rename, so a run cut off mid-write never leaves a broken voice.json.
+function writeJsonAtomic(file, value) {
+  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value));
+  fs.renameSync(tmp, file);
+}
+
+// The model is fetched from Hugging Face on first use; say plainly when that is what failed.
+const DOWNLOAD_FAILED = /fetch|network|download|ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|getaddrinfo|socket|certificate|\b(40[134]|5\d\d)\b/i;
+async function loadModel(KokoroTTS, dtype) {
+  try { return await KokoroTTS.from_pretrained(MODEL, { dtype, device: 'cpu' }); }
+  catch (e) {
+    if (DOWNLOAD_FAILED.test(String(e?.message || e))) throw new Error("couldn't download the narrator voice (network or Hugging Face unreachable)");
+    throw e;
+  }
+}
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
@@ -135,12 +153,15 @@ async function main() {
   try { existing = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { /* none yet */ }
   const plan = planVoice(story, existing, voiceId);
 
-  const result = { version: 1, voice: voiceId, sampleRate: 24000, scenes: {} };
+  // Scenes that are still current are kept from the start, and voice.json is rewritten after every
+  // new scene: a run that is cut off keeps what it finished, and the next run picks up from there.
+  const result = { version: 1, voice: voiceId, sampleRate: existing?.sampleRate || 24000, scenes: {} };
+  for (const id of plan.reuse) result.scenes[id] = existing.scenes[id];
   let tts, Mp3Encoder;
   if (plan.make.length) {
     const deps = await ensureVoiceDeps();
     Mp3Encoder = deps.Mp3Encoder;
-    tts = await deps.KokoroTTS.from_pretrained(MODEL, { dtype, device: 'cpu' });
+    tts = await loadModel(deps.KokoroTTS, dtype);
   }
   let total = 0;
   for (const s of story.scenes) {
@@ -157,14 +178,13 @@ async function main() {
         mp3: encodeMp3(audio.audio, rate, Mp3Encoder).toString('base64'),
         words: wordTimings(s.narration, duration),
       };
+      result.scenes[s.id] = entry;
+      writeJsonAtomic(out, result);
       console.log(`voice  ${s.id}  ${duration.toFixed(1)}s`);
     }
-    if (plan.reuse.includes(s.id) && existing.sampleRate) result.sampleRate = existing.sampleRate;
-    result.scenes[s.id] = entry;
     total += entry.duration;
   }
-  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(result));
+  writeJsonAtomic(out, result);
   const n = story.scenes.length;
   console.log(`OK — ${plan.make.length} scenes voiced (${plan.reuse.length} reused), total ${clock(total)}`);
   if (total + PAUSE_SECONDS * n > MAX_SECONDS) {

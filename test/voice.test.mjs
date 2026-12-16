@@ -90,3 +90,58 @@ test('voice runs when the skill folder is reached through a symlink', () => {
   assert.equal(r.status, 1, r.stderr + r.stdout);
   assert.match(r.stderr + r.stdout, /captions only/);
 });
+
+// A stand-in for Kokoro and the MP3 encoder, installed where voice.mjs looks for them, so the
+// main loop runs here with no download. FAKE_TTS picks how it behaves.
+function fakeVoiceDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-voice-'));
+  const pkg = (name, src) => {
+    const d = path.join(dir, 'node_modules', name); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name, type: 'module', main: 'index.js' }));
+    fs.writeFileSync(path.join(d, 'index.js'), src);
+  };
+  pkg('kokoro-js', `let n = 0;
+export class KokoroTTS {
+  static async from_pretrained() {
+    if (process.env.FAKE_TTS === 'offline') throw new TypeError('fetch failed');
+    if (process.env.FAKE_TTS === 'bad') throw new Error('unsupported dtype "q3"');
+    return new KokoroTTS();
+  }
+  async generate() {
+    n++;
+    if (process.env.FAKE_TTS === 'die-at-3' && n === 3) process.exit(9);
+    return { audio: new Float32Array(24000), sampling_rate: 24000 };
+  }
+}`);
+  pkg('@breezystack/lamejs', `export class Mp3Encoder {
+  encodeBuffer() { return new Uint8Array([0xff, 0xfb, 0x90, 0x00]); }
+  flush() { return new Uint8Array(0); }
+}`);
+  return dir;
+}
+const runVoice = (dir, out, mode) => spawnSync('node', [path.join(scripts, 'voice.mjs'), path.join(repo, 'story.json'), '--out', out], {
+  env: { ...process.env, EXPLAIN_REPO_VOICE_DIR: dir, FAKE_TTS: mode }, encoding: 'utf8', timeout: 60000,
+});
+
+test('a run cut off part way keeps finished scenes, and the next run resumes', () => {
+  const dir = fakeVoiceDir();
+  const out = path.join(dir, 'voice.json');
+  const r1 = runVoice(dir, out, 'die-at-3');
+  assert.equal(r1.status, 9, r1.stderr + r1.stdout);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(out, 'utf8')).scenes).sort(), ['s1', 's2']);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('voice.json') && f !== 'voice.json'), []); // no temp files left
+  const r2 = runVoice(dir, out, 'ok');
+  assert.equal(r2.status, 0, r2.stderr + r2.stdout);
+  assert.match(r2.stdout, /3 scenes voiced \(2 reused\)/);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(out, 'utf8')).scenes).sort(), ['s1', 's2', 's3', 's4', 's5']);
+});
+
+test('a failed voice download says so plainly; other failures keep their reason', () => {
+  const dir = fakeVoiceDir();
+  const off = runVoice(dir, path.join(dir, 'voice.json'), 'offline');
+  assert.equal(off.status, 1);
+  assert.match(off.stderr, /ERROR voice: couldn't download the narrator voice \(network or Hugging Face unreachable\) — the tour will render with captions only/);
+  const bad = runVoice(dir, path.join(dir, 'voice.json'), 'bad');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /ERROR voice: .*unsupported dtype "q3".* — the tour will render with captions only/);
+});
