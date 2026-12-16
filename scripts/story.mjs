@@ -1,6 +1,7 @@
 // Shared: load + validate a story.json against a repo on disk. Zero dependencies.
 import fs from 'node:fs';
 import path from 'node:path';
+import { findJargon } from './jargon.mjs';
 
 export function parseArgs(argv) {
   const args = { _: [] };
@@ -45,11 +46,15 @@ export function validateStory(story, repoDir) {
     const abs = path.resolve(repoDir, p);
     return abs.startsWith(path.resolve(repoDir)) && fs.existsSync(abs);
   };
+  const jargon = (where, text) => {
+    for (const w of findJargon(text)) err(where, `jargon "${w}" — explain it in the same sentence or say it plainly`);
+  };
   const emptyStats = { scenes: 0, components: 0, words: 0, seconds: 0 };
 
   if (!story || typeof story !== 'object') return { errors: ['story: not an object'], warnings, stats: emptyStats };
   if (!story.repo?.name) err('repo.name', 'required');
   if (!story.repo?.tagline) err('repo.tagline', 'required');
+  jargon('repo.tagline', story.repo?.tagline);
   if ('start_here' in story) err('start_here', 'no longer supported — tours are for non-coders');
 
   // One evidence reference: the hidden proof that a claim matches real code.
@@ -99,6 +104,8 @@ export function validateStory(story, repoDir) {
     if (!c.label) err(w, 'label required');
     else if (c.label.length > LIMITS.label) err(w, `label "${c.label}" is ${c.label.length} chars (max ${LIMITS.label})`);
     if (!c.icon) err(w, 'icon required (one emoji)');
+    jargon(w, c.label);
+    jargon(w, c.plain);
     if (!c.plain) err(w, 'plain required (one plain-English sentence)');
     else if (c.plain.length > LIMITS.plain) err(w, `plain is ${c.plain.length} chars (max ${LIMITS.plain})`);
     if ('blurb' in c) warn(w, '"blurb" is no longer used — use "plain"');
@@ -121,6 +128,8 @@ export function validateStory(story, repoDir) {
   relies.forEach((r, i) => {
     const w = `relies_on[${i}]`;
     if (!r.icon) err(w, 'icon required (one emoji)');
+    jargon(w, r.label);
+    jargon(w, r.plain);
     if (!r.label) err(w, 'label required');
     else if (r.label.length > LIMITS.label) err(w, `label "${r.label}" is ${r.label.length} chars (max ${LIMITS.label})`);
     if (!r.plain) err(w, 'plain required');
@@ -138,6 +147,8 @@ export function validateStory(story, repoDir) {
     if (!SCENE_KINDS.includes(s.kind)) err(w, `unknown kind "${s.kind}" (use ${SCENE_KINDS.join(', ')})`);
     if (!s.title) err(w, 'title required');
     else if (s.title.length > LIMITS.title) err(w, `title is ${s.title.length} chars (max ${LIMITS.title})`);
+    jargon(w, s.title);
+    jargon(w, s.narration);
     const n = words(s.narration);
     perScene.push([s.id, n]);
     if (n < LIMITS.sceneMin) err(w, `narration too short (${n} words, min ${LIMITS.sceneMin})`);

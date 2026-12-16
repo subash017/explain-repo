@@ -33,7 +33,7 @@
     },
     {
       "id": "s4", "kind": "relies_on", "title": "What it depends on",
-      "narration": "The service does not rely on any outside company or database. Its facts sit in a small notebook that ships with the product itself, so it works the same everywhere and nothing extra needs to be set up or paid for.",
+      "narration": "The service does not rely on any outside company or online service. Its facts sit in a small notebook that ships with the product itself, so it works the same everywhere and nothing extra needs to be set up or paid for.",
       "focus": ["store"],
       "evidence": [{ "file": "src/store.py", "lines": [2, 3], "anchor": "\"hello\": \"world\"" }]
     },

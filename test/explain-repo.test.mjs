@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateStory, SCENE_KINDS, LIMITS } from '../scripts/story.mjs';
+import { findJargon } from '../scripts/jargon.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, 'fixture');
@@ -139,4 +140,39 @@ test('narration long enough to pass 2:15 warns with the longest scene', () => {
   s.scenes = Array.from({ length: 9 }, (_, i) => ({ ...s.scenes[i % 5], id: `n${i}`, kind: SCENE_KINDS[i % 5], narration: 'word '.repeat(i === 3 ? 50 : 49) }));
   const r = validateStory(s, repo);
   assert.match(r.warnings.join('\n'), /over the 2:15 cap.*"n3"/);
+});
+
+test('jargon is flagged', () => {
+  assert.deepEqual(findJargon('It calls an API to fetch prices.'), ['API']);
+  assert.deepEqual(findJargon('The server restarts.'), ['server']);
+  assert.deepEqual(findJargon('Two APIs, three servers and deploying often.'), ['APIs', 'servers', 'deploying']);
+  assert.deepEqual(findJargon('A query and a library; see the queries.'), ['query', 'library', 'queries']);
+});
+
+test('jargon explained in the same sentence passes', () => {
+  assert.deepEqual(findJargon('It asks an API (a service other programs can talk to) for prices.'), []);
+  assert.deepEqual(findJargon('It uses a database — that is, a filing cabinet for data.'), []);
+  assert.deepEqual(findJargon('It uses a database — which is a filing cabinet.'), []);
+  assert.deepEqual(findJargon('It uses a database. It is big.'), ['database']);
+});
+
+test('file and code names are always flagged', () => {
+  assert.deepEqual(findJargon('Everything starts in train.py.'), ['train.py']);
+  assert.deepEqual(findJargon('It calls get_batch every step.'), ['get_batch']);
+  assert.deepEqual(findJargon('The trackEvent helper (a small helper) logs it.'), ['trackEvent']);
+  assert.deepEqual(findJargon('See config.json (the settings) first.'), ['config.json']);
+});
+
+test('ordinary words that contain banned words are fine', () => {
+  assert.deepEqual(findJargon('A classic, classy, functional office.'), []);
+  assert.deepEqual(findJargon('Shakespeare, OpenAI, e.g. GPT-2 scored 2.5, i.e. fine.'), []);
+});
+
+test('validator reports jargon with its location', () => {
+  assert.match(errorsOf((s) => { s.scenes[0].narration += ' It uses a tensor.'; }), /scenes\[0\].*jargon "tensor" — explain it in the same sentence or say it plainly/);
+  assert.match(errorsOf((s) => { s.scenes[1].title = 'The server'; }), /scenes\[1\].*jargon "server"/);
+  assert.match(errorsOf((s) => { s.components[0].plain = 'Calls the API.'; }), /components\[0\].*jargon "API"/);
+  assert.match(errorsOf((s) => { s.components[0].label = 'Server'; }), /components\[0\].*jargon "Server"/);
+  assert.match(errorsOf((s) => { s.relies_on[0].plain = 'Uses a SDK.'; }), /relies_on\[0\].*jargon "SDK"/);
+  assert.match(errorsOf((s) => { s.repo.tagline = 'A REST API.'; }), /repo\.tagline.*jargon "API"/);
 });
