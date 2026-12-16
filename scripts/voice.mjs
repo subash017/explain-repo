@@ -172,7 +172,9 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Compare real paths: a skill folder installed as a symlink still counts as "run directly".
+const isMain = () => { try { return import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href; } catch { return false; } };
+if (process.argv[1] && isMain()) {
   main().catch((e) => {
     const why = String(e?.message || e).split('\n')[0];
     console.error(`ERROR voice: ${why} — the tour will render with captions only`);

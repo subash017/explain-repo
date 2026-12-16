@@ -79,3 +79,14 @@ test('encodeMp3 makes a valid mp3 from a sine wave', { skip: E2E }, async () => 
   assert.ok(mp3.length > 1000);
   assert.ok(isMp3(mp3));
 });
+
+test('voice runs when the skill folder is reached through a symlink', () => {
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ln-')), 'explain-repo');
+  fs.symlinkSync(path.join(here, '..'), link, 'dir');
+  const r = spawnSync('node', [path.join(link, 'scripts', 'voice.mjs'), path.join(repo, 'story.json'), '--out', path.join(path.dirname(link), 'voice.json')], {
+    env: { ...process.env, EXPLAIN_REPO_VOICE_DIR: '/nonexistent/readonly', npm_config_offline: 'true' },
+    encoding: 'utf8', timeout: 60000,
+  });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr + r.stdout, /captions only/);
+});

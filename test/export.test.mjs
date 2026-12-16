@@ -79,3 +79,12 @@ test('real export has sound and fits 2:15', { skip: E2E, timeout: 900000 }, () =
     assert.ok(parseFloat(p.format.duration) <= 135);
   }
 });
+
+test('export runs when the skill folder is reached through a symlink', () => {
+  const html = renderFixtureToFile(); // captions-only, so export must refuse with exit 1
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ln-')), 'explain-repo');
+  fs.symlinkSync(path.join(here, '..'), link, 'dir');
+  const r = spawnSync('node', [path.join(link, 'scripts', 'export.mjs'), html], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr + r.stdout, /will not make a silent video/);
+});

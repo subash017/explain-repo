@@ -176,7 +176,9 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Compare real paths: a skill folder installed as a symlink still counts as "run directly".
+const isMain = () => { try { return import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href; } catch { return false; } };
+if (process.argv[1] && isMain()) {
   try { await main(); }
   catch (e) {
     console.error(e instanceof ExportError ? `ERROR ${e.message}` : `ERROR export failed: ${String(e.message || e).split('\n')[0]}`);
