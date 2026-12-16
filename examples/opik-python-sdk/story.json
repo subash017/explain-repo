@@ -3,14 +3,14 @@
     "name": "Opik Python SDK",
     "url": "https://github.com/comet-ml/opik",
     "ref": "e60bc8ba74a653b2ad4b5f89a5de3e1774d90e86",
-    "tagline": "Writes down what an AI app was asked and what it answered, so a team can look back."
+    "tagline": "Records what an AI app was asked and answered, so a team can look back."
   },
   "components": [
     {
       "id": "app",
       "label": "Your AI app",
       "icon": "🤖",
-      "plain": "The program being watched, with one label added to a step.",
+      "plain": "The program being watched, with a one-line tag added to a step.",
       "files": [],
       "kind": "external"
     },
@@ -28,7 +28,7 @@
       "id": "outbox",
       "label": "Outbox",
       "icon": "📮",
-      "plain": "Gathers notes and sends them in bundles, without slowing the app.",
+      "plain": "Gathers notes, questions and answers included, and sends them in bundles.",
       "files": [
         "sdks/python/src/opik/message_processing"
       ],
@@ -140,16 +140,16 @@
       "id": "s1",
       "kind": "what",
       "title": "What this is",
-      "narration": "Opik, from the company Comet, helps teams check how their AI apps behave. This tour covers one piece: the add-on a Python app installs so each question and answer it handles is written down and shown on the Opik website.",
+      "narration": "Opik, from the company Comet, helps teams test and watch their AI apps. This tour covers its developer kit, the S D K: an add-on that records the question, answer and timing of each step a developer tags, as a history the team can review.",
       "focus": [],
       "evidence": [
         {
           "file": "sdks/python/README.md",
           "lines": [
             8,
-            10
+            8
           ],
-          "anchor": "Opik is an open-source LLM evaluation platform by"
+          "anchor": "comprehensive tracing, evaluation, and monitoring"
         }
       ]
     },
@@ -157,7 +157,7 @@
       "id": "s2",
       "kind": "parts",
       "title": "Five pieces",
-      "narration": "Five pieces. Your AI app is the program being watched. A note-taker sits on any step you label. An outbox gathers its notes and sends them in bundles. Settings say where to send them. The Opik website shows the result.",
+      "narration": "Your AI app is the program being watched. A note-taker sits on any step the developer tags. An outbox gathers its notes and sends them in bundles. Settings say where to send them. The Opik website shows the result.",
       "focus": [
         "app",
         "notes",
@@ -186,7 +186,7 @@
       "id": "s3",
       "kind": "example",
       "title": "One question goes in",
-      "narration": "Take the example from the guide. A developer labels one step that answers questions, then asks it: Hello, Opik. Before the step runs, the note-taker writes down the question, the time, and which step it was.",
+      "narration": "The guide's toy example stands in for a real question. A developer adds a one line tag above one step of the app, then asks it: Hello, Opik. First, the note-taker records the question, the time, and which step it was.",
       "focus": [
         "app",
         "notes"
@@ -217,7 +217,7 @@
       "id": "s4",
       "kind": "example",
       "title": "The answer is noted",
-      "narration": "The step replies: Echoing, Hello, Opik. The note-taker adds that answer and the finish time, or the error if something broke, and drops the finished note in the outbox. The app carries on without waiting for the upload.",
+      "narration": "The step replies: Echoing, Hello, Opik. The note-taker adds that answer and the finish time, or the error if something broke, and drops the note in the outbox. The app carries on without waiting.",
       "focus": [
         "notes",
         "outbox"
@@ -248,7 +248,7 @@
       "id": "s5",
       "kind": "example",
       "title": "Off to the website",
-      "narration": "In the background, the outbox bundles notes together and sends them to the address in the settings. On the Opik website, someone on the team can now open that record and see the question, the answer, and how long it took.",
+      "narration": "In the background, the outbox bundles notes and sends them, questions and answers included, to the address in the settings. There, someone on the team can open the record and see what was asked, answered, and how long it took.",
       "focus": [
         "outbox",
         "settings",
@@ -266,6 +266,14 @@
             510
           ],
           "anchor": "self._rest_client.traces.create_traces(traces=batch)"
+        },
+        {
+          "file": "sdks/python/src/opik/api_objects/opik_client.py",
+          "lines": [
+            369,
+            385
+          ],
+          "anchor": "input=input,"
         }
       ]
     },
@@ -273,7 +281,7 @@
       "id": "s6",
       "kind": "relies_on",
       "title": "What it relies on",
-      "narration": "It needs somewhere to send notes: Comet's online service with an account key, or a copy of Opik a company runs itself. By default it also sends its own error reports to Sentry, and feature use counts to Comet. Both can be switched off.",
+      "narration": "So your content leaves the app: by default to Comet's online service with an account key, or to a copy of Opik the company runs itself. It also sends its own error reports to Sentry and feature use counts to Comet; both can be switched off.",
       "focus": [
         "settings",
         "site"
@@ -293,7 +301,7 @@
       "id": "s7",
       "kind": "recap",
       "title": "In one sentence",
-      "narration": "In one sentence: label a step in your AI app, and Opik quietly notes each question, answer and timing, then sends them to a website where your team can look back at what happened.",
+      "narration": "In one sentence: tag a step in your AI app, and Opik quietly notes each question, answer and timing, then sends them to a website where your team can look back.",
       "focus": [],
       "evidence": [
         {

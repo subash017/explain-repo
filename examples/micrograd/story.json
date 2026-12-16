@@ -3,7 +3,7 @@
     "name": "micrograd",
     "url": "https://github.com/karpathy/micrograd",
     "ref": "7bc720e951fe422b8f8814aa5aa1b64121d26b4c",
-    "tagline": "A tiny, readable version of how a computer learns from its mistakes."
+    "tagline": "A tiny teaching version of how AI learns from its mistakes."
   },
   "components": [
     {
@@ -20,7 +20,7 @@
       "id": "network",
       "label": "Network builder",
       "icon": "🕸️",
-      "plain": "Stacks simple units into a tiny brain with adjustable dials.",
+      "plain": "Stacks simple units into a tiny brain whose settings, its dials, get tuned.",
       "files": [
         "micrograd/nn.py"
       ],
@@ -40,7 +40,7 @@
       "id": "numbers",
       "label": "Smart numbers",
       "icon": "🔢",
-      "plain": "Numbers that remember how they were made.",
+      "plain": "Numbers that remember how they were made, so blame can be traced.",
       "files": [
         "micrograd/engine.py"
       ],
@@ -125,7 +125,7 @@
       "id": "s1",
       "kind": "what",
       "title": "What micro grad is",
-      "narration": "micro grad shows, in about a hundred and fifty lines, how a computer learns from its mistakes. It is the core trick of modern AI, shrunk until a person can read every line. Its author calls it useful for teaching.",
+      "narration": "micro grad shows, in about a hundred and fifty lines, the trick behind modern AI: guess, measure how wrong, trace the blame back, nudge, repeat. Grad is short for the blame figure that says which way to nudge. It is a teaching project.",
       "focus": [],
       "evidence": [
         {
@@ -135,6 +135,14 @@
             6
           ],
           "anchor": "about 100 and 50 lines of code respectively"
+        },
+        {
+          "file": "micrograd/engine.py",
+          "lines": [
+            2,
+            7
+          ],
+          "anchor": "self.grad = 0"
         }
       ]
     },
@@ -142,7 +150,7 @@
       "id": "s2",
       "kind": "parts",
       "title": "Four parts",
-      "narration": "Four parts. Smart numbers remember how each one was made. The blame tracer walks back through those steps to see which numbers mattered. The network builder stacks simple units into a tiny brain. A demo lesson puts it all to work.",
+      "narration": "Smart numbers remember how each was made, and that record lets the blame tracer walk back through every step. The network builder stacks simple units into a tiny brain whose settings, its dials, can be tuned. A demo lesson puts it to work.",
       "focus": [
         "numbers",
         "tracer",
@@ -168,7 +176,7 @@
       "id": "s3",
       "kind": "example",
       "title": "The demo: sort the dots",
-      "narration": "Here is the demo that ships with it. A hundred dots are scattered in two curved shapes, like two crescent moons. The lesson builds a small brain with about three hundred dials and asks it which moon each dot belongs to.",
+      "narration": "The demo that ships with it scatters a hundred dots in two curved shapes, like two crescent moons. The lesson builds a brain with about three hundred dials and asks it which moon each dot belongs to.",
       "focus": [
         "lesson",
         "network"
@@ -191,7 +199,7 @@
       "id": "s4",
       "kind": "example",
       "title": "Finding the blame",
-      "narration": "At first it is guessing, and gets only half right. The lesson scores how wrong it was. Then the blame tracer walks backwards through every little sum and works out which dials pushed the score the wrong way, and by how much.",
+      "narration": "At first it gets about half right, no better than a coin flip. The lesson scores how wrong it was. Then the blame tracer walks backwards through every little sum and works out how much each dial pushed the score the wrong way.",
       "focus": [
         "lesson",
         "tracer",
@@ -209,6 +217,14 @@
             70
           ],
           "anchor": "for v in reversed(topo):"
+        },
+        {
+          "file": "demo.ipynb",
+          "lines": [
+            154,
+            154
+          ],
+          "anchor": "accuracy 50.0%"
         }
       ]
     },
@@ -216,7 +232,7 @@
       "id": "s5",
       "kind": "example",
       "title": "Nudge and repeat",
-      "narration": "Each dial is nudged a little in the better direction, and the whole loop runs again, a hundred times. By the last round the brain puts every dot with the right moon.",
+      "narration": "Each dial is nudged a little the better way, and the loop runs again, a hundred times. By the last round the brain puts every dot with the right moon.",
       "focus": [
         "lesson",
         "network"
@@ -247,7 +263,7 @@
       "id": "s6",
       "kind": "relies_on",
       "title": "What it relies on",
-      "narration": "It relies on almost nothing. The core runs on the Python language alone: no internet, no accounts, nothing to pay for. Its self checks compare answers with PyTorch, a well known AI toolkit, and the demo borrows popular add-ons for dots and charts.",
+      "narration": "It relies on almost nothing: the core needs only the Python language, with no internet, accounts or anything to pay for. Its self checks compare answers with PyTorch, a well known AI toolkit, and the demo borrows popular add-ons for dots and charts.",
       "focus": [],
       "evidence": [
         {
@@ -264,7 +280,7 @@
       "id": "s7",
       "kind": "recap",
       "title": "In one sentence",
-      "narration": "In one sentence: micro grad makes a guess, measures how wrong it was, traces the blame back to every dial, and nudges them, over and over. Its author later used the same idea to build a small text writer like GPT.",
+      "narration": "In one sentence: guess, measure the mistake, trace the blame back to every dial, nudge, repeat. Its author later used the same idea to build a small GPT, the kind of technology behind chat tools like ChatGPT.",
       "focus": [],
       "evidence": [
         {

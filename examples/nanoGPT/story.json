@@ -3,14 +3,14 @@
     "name": "nanoGPT",
     "url": "https://github.com/karpathy/nanoGPT",
     "ref": "3adf61e154c3fe3fca428ad6bc3818b27a3b8291",
-    "tagline": "Teaches a computer to write like the text you give it."
+    "tagline": "A small, readable version of the technology behind ChatGPT."
   },
   "components": [
     {
       "id": "cleanup",
-      "label": "Cleanup",
-      "icon": "🧹",
-      "plain": "Turns the plays into numbers a computer can count.",
+      "label": "Prep",
+      "icon": "🔢",
+      "plain": "Turns letters into numbers, because the brain only works with numbers.",
       "files": [
         "data/shakespeare_char/prepare.py"
       ],
@@ -31,7 +31,7 @@
       "id": "brain",
       "label": "The brain",
       "icon": "🧠",
-      "plain": "The guessing engine: millions of dials that practice tunes.",
+      "plain": "Millions of tiny number settings, its dials, that decide each guess.",
       "files": [
         "model.py"
       ],
@@ -120,16 +120,24 @@
       "id": "s1",
       "kind": "what",
       "title": "What nano GPT is",
-      "narration": "nano GPT teaches a computer to write like the text you give it. Feed it Shakespeare's plays and, after some practice, it writes new lines that sound like Shakespeare. It is small on purpose, so one person can read all of it.",
+      "narration": "GPT is the kind of technology behind ChatGPT, and nano GPT is a much smaller version. Its instructions fit on a few pages, so a team can see how such tools learn to write. The example teaches it Shakespeare; you can swap in other text.",
       "focus": [],
       "evidence": [
         {
           "file": "README.md",
           "lines": [
             13,
-            13
+            17
           ],
           "anchor": "The code itself is plain and readable"
+        },
+        {
+          "file": "README.md",
+          "lines": [
+            17,
+            17
+          ],
+          "anchor": "very easy to hack to your needs"
         }
       ]
     },
@@ -137,7 +145,7 @@
       "id": "s2",
       "kind": "parts",
       "title": "Four parts",
-      "narration": "Four parts do the work. Cleanup turns the plays into numbers. Practice reads those numbers over and over. The brain is a huge set of dials that practice slowly tunes. Writing then asks the tuned brain for new text.",
+      "narration": "Prep turns letters into numbers, because the brain only works with numbers. The brain is millions of tiny number settings, its dials, that decide each guess. Practice tunes those dials. Writing asks the tuned brain for new text.",
       "focus": [
         "cleanup",
         "practice",
@@ -163,8 +171,8 @@
     {
       "id": "s3",
       "kind": "example",
-      "title": "Step one: the plays become numbers",
-      "narration": "Let's follow Shakespeare through. Cleanup downloads about a million letters of his plays. It swaps each of the sixty five different characters for a number, like a secret code, and sets one tenth aside for a test later.",
+      "title": "Step one: letters become numbers",
+      "narration": "Take the shipped example. Prep downloads about a million letters of Shakespeare and gives each of the sixty five different characters a number, like a secret code. It keeps one tenth aside as a test.",
       "focus": [
         "cleanup"
       ],
@@ -186,7 +194,7 @@
       "id": "s4",
       "kind": "example",
       "title": "Step two: practice guessing",
-      "narration": "Practice shows the brain short stretches of the plays and asks it to guess each next letter. Every wrong guess nudges the dials. Every two hundred fifty rounds it takes the test, and it saves a copy whenever the score improves.",
+      "narration": "Practice shows the brain stretches of the plays and asks it to guess each next letter. After every guess, the dials are nudged so the right letter becomes more likely. Every two hundred fifty rounds it takes the test and keeps its best copy.",
       "focus": [
         "practice",
         "brain"
@@ -209,7 +217,7 @@
       "id": "s5",
       "kind": "example",
       "title": "Step three: new Shakespeare",
-      "narration": "Writing loads the best saved copy and starts from a blank line. It asks the brain which letter is likely next, picks one with a little chance, adds it, and repeats, until it has written new speeches in Shakespeare's style.",
+      "narration": "Writing starts from a blank line, asks the brain which letter likely comes next, and adds one, with a bit of randomness so it doesn't repeat itself. Because it learned which letters tend to follow which, the result sounds like Shakespeare.",
       "focus": [
         "writing",
         "brain"
@@ -232,7 +240,7 @@
       "id": "s6",
       "kind": "relies_on",
       "title": "What it relies on",
-      "narration": "It is set up for a graphics card, the kind built for video games, though a laptop works more slowly. It downloads the plays from the internet. Optionally, it can start from OpenAI's GPT-2, fetched from Hugging Face, a public sharing site.",
+      "narration": "It is set up for a graphics card, the kind built for video games; a laptop works, slower. It downloads the plays from the internet. Optionally, it can start from OpenAI's GPT-2, fetched from Hugging Face, a public sharing site.",
       "focus": [
         "practice"
       ],
@@ -251,7 +259,7 @@
       "id": "s7",
       "kind": "recap",
       "title": "In one sentence",
-      "narration": "In one sentence: nano GPT turns text into numbers, practices guessing the next letter thousands of times, and then writes new text in the same style. Its author now recommends a newer cousin, nano chat.",
+      "narration": "In one sentence: nano GPT turns text into numbers, practices guessing the next letter thousands of times, then writes in the same style. Its author, Andrej Karpathy, now calls it old and points to a newer project.",
       "focus": [],
       "evidence": [
         {
@@ -260,7 +268,15 @@
             9,
             9
           ],
-          "anchor": "nanoGPT has a new and improved cousin"
+          "anchor": "nanoGPT (this repo) is now very old and deprecated"
+        },
+        {
+          "file": "LICENSE",
+          "lines": [
+            3,
+            3
+          ],
+          "anchor": "Andrej Karpathy"
         }
       ]
     }
