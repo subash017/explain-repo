@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// Usage: node render.mjs explain-repo/story.json [--repo .] [--out explain-repo/index.html]
-// Validates the story, embeds the real source lines, writes one offline HTML file.
+// Usage: node render.mjs explain-repo/story.json [--repo .] [--voice explain-repo/voice.json] [--out explain-repo/index.html]
+// Validates the story, merges the narrator voice (if any) and writes one offline HTML tour page.
+// No code, file names or evidence go into the page: evidence is checked here and left behind.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs, loadStory, validateStory, readLines } from './story.mjs';
+import { parseArgs, loadStory, validateStory } from './story.mjs';
+import { narrationHash } from './voice.mjs';
+import { timeline, timelineLength } from './timeline.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Where the "made with explain-repo" footer links. Change if you fork.
@@ -13,6 +16,7 @@ const args = parseArgs(process.argv.slice(2));
 const storyPath = args._[0] || 'explain-repo/story.json';
 const repoDir = path.resolve(args.repo || '.');
 const outPath = path.resolve(args.out || path.join(path.dirname(storyPath), 'index.html'));
+const voicePath = path.resolve(args.voice || path.join(path.dirname(storyPath), 'voice.json'));
 
 const story = loadStory(storyPath);
 const { errors, warnings, stats } = validateStory(story, repoDir);
@@ -76,34 +80,58 @@ colsClean.forEach((ids, ci) => {
 function rankOf(id) { return colsClean.findIndex((c) => c.includes(id)); }
 const layout = { ranks: colsClean, order };
 
-// ---- embed the real code ----------------------------------------------------------
-const repoUrl = story.repo.url ? story.repo.url.replace(/\/$/, '') : null;
-const ref = story.repo.ref || 'HEAD';
-const scenes = story.scenes.map((s) => ({
-  ...s,
-  code: (s.code || []).map((c) => {
-    const lines = readLines(repoDir, c.file).slice(c.lines[0] - 1, c.lines[1]);
-    // strip common indentation so deep methods don't hug the right edge
-    const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
-    return {
-      ...c,
-      src: lines.map((l) => l.slice(Number.isFinite(ind) ? ind : 0)),
-      href: repoUrl ? `${repoUrl}/blob/${ref}/${c.file}#L${c.lines[0]}-L${c.lines[1]}` : null,
-    };
-  }),
-}));
-const startHere = (story.start_here || []).map((h) => ({ ...h, href: repoUrl && h.file ? `${repoUrl}/blob/${ref}/${h.file}` : null }));
+// ---- voice: keep only audio whose narration hasn't changed since it was voiced --------
+let voice = null;
+if (fs.existsSync(voicePath)) {
+  try { voice = JSON.parse(fs.readFileSync(voicePath, 'utf8')); }
+  catch (e) { console.log(`warn  voice.json unreadable (${e.message.split('\n')[0]}) — captions only`); }
+} else {
+  console.log('note  no voice.json — captions only (run voice.mjs for a narrator)');
+}
+const audio = {};
+const words = {};
+if (voice) {
+  for (const s of story.scenes) {
+    const v = voice.scenes?.[s.id];
+    if (!v) { console.log(`warn  scene "${s.id}": no voice yet — re-run voice.mjs`); continue; }
+    if (v.hash !== narrationHash(voice.voice, s.narration)) { console.log(`warn  scene "${s.id}": narration changed since it was voiced — re-run voice.mjs`); continue; }
+    if (!v.mp3) continue;
+    audio[s.id] = v.mp3;
+    words[s.id] = v.words || [];
+  }
+}
+// timeline() re-checks freshness itself; drop entries with no usable mp3 so it agrees with `audio`.
+const usable = voice ? { voice: voice.voice, scenes: Object.fromEntries(Object.keys(audio).map((id) => [id, voice.scenes[id]])) } : null;
+const tl = timeline(story.scenes, usable);
 
-const data = { repo: story.repo, components: comps, edges, scenes, startHere, layout, generated: new Date().toISOString().slice(0, 10) };
+// ---- page data: plain words only ------------------------------------------------------
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+const data = {
+  repo: pick(story.repo, ['name', 'tagline']),
+  components: comps.map((c) => pick(c, ['id', 'label', 'icon', 'plain', 'kind'])),
+  edges: edges.map((e) => pick(e, ['id', 'from', 'to', 'label'])),
+  relies_on: (story.relies_on || []).map((r) => pick(r, ['icon', 'label', 'plain'])),
+  scenes: story.scenes.map((s) => ({ id: s.id, kind: s.kind, title: s.title, narration: s.narration, focus: s.focus || [], flow: s.flow || [] })),
+  layout,
+  timeline: tl,
+  audio,
+  words,
+};
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 const template = fs.readFileSync(path.join(here, 'template.html'), 'utf8');
+// the page runs the same timeline/wordTimings code as render and export
+const timelineSrc = fs.readFileSync(path.join(here, 'timeline.mjs'), 'utf8').replace(/^export /gm, '');
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const html = template
   .replace('__TITLE__', esc(`${story.repo.name} — explained`))
   .replace('__DESC__', esc(story.repo.tagline))
   .replace('__CREDIT__', CREDIT_URL)
+  .replace('__TIMELINE__', () => timelineSrc)
   .replace('__DATA__', () => json);
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, html);
-console.log(`Rendered ${path.relative(process.cwd(), outPath)} — ${stats.scenes} scenes, ~${stats.minutes} min. Open it in a browser.`);
+const secs = Math.round(timelineLength(tl));
+const voiced = Object.keys(audio).length;
+const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+console.log(`Rendered ${path.relative(process.cwd(), outPath) || outPath} — ${stats.scenes} scenes, about ${clock}, ${voiced ? `${voiced}/${stats.scenes} scenes voiced` : 'captions only'}. Open it in a browser.`);

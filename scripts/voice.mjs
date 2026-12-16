@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, loadStory } from './story.mjs';
+import { wordTimings } from './timeline.mjs';
 
 export const DEFAULT_VOICE = 'af_heart';
 export const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
@@ -33,20 +34,8 @@ export function planVoice(story, existing, voiceId) {
   return { reuse, make };
 }
 
-export function wordTimings(text, durationSec) {
-  const ws = String(text).trim().split(/\s+/).filter(Boolean);
-  if (!ws.length) return [];
-  const weight = ws.map((w) => (w.match(/\p{L}/gu) || []).length + 2);
-  const total = weight.reduce((a, b) => a + b, 0);
-  const first = 0.15;
-  const span = Math.max(0, durationSec - 0.2 - first); // last word starts no later than duration - 0.2
-  let acc = 0;
-  return ws.map((w, i) => {
-    const t = first + (acc / total) * span;
-    acc += weight[i];
-    return { w, t: Math.round(t * 1000) / 1000 };
-  });
-}
+// wordTimings lives in timeline.mjs so the tour page can share it.
+export { wordTimings } from './timeline.mjs';
 
 export function floatToInt16(f32) {
   const out = new Int16Array(f32.length);

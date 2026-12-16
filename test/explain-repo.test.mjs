@@ -7,6 +7,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateStory, SCENE_KINDS, LIMITS } from '../scripts/story.mjs';
 import { findJargon } from '../scripts/jargon.mjs';
+import { narrationHash, wordTimings } from '../scripts/voice.mjs';
+import { timeline, hashNarration, wordTimings as timelineWordTimings } from '../scripts/timeline.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, 'fixture');
@@ -64,21 +66,81 @@ test('paths cannot escape the repo', () => {
   assert.match(errorsOf((s) => s.components[0].files.push('../../etc/passwd')), /file not found/);
 });
 
-test('render embeds real code and survives </script> in narration', { skip: 'replaced in Task 4' }, () => {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'er-')), 'tour.html');
-  execFileSync('node', [path.join(scripts, 'render.mjs'), path.join(repo, 'story.json'), '--repo', repo, '--out', out]);
+// ---- render (Task 4) ----------------------------------------------------------------
+const SILENT_MP3 = 'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA'; // stub: render only embeds it
+function fakeVoice({ staleScene } = {}) {
+  const v = { version: 1, voice: 'af_heart', sampleRate: 24000, scenes: {} };
+  for (const s of load().scenes) {
+    const text = s.id === staleScene ? s.narration + ' (old wording)' : s.narration;
+    v.scenes[s.id] = { hash: narrationHash('af_heart', text), duration: 6, mp3: SILENT_MP3, words: wordTimings(s.narration, 6) };
+  }
+  return v;
+}
+function renderFixture({ voice, mutate, withStdout } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'er-'));
+  const story = load(); if (mutate) mutate(story);
+  fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(story));
+  if (voice) fs.writeFileSync(path.join(dir, 'voice.json'), JSON.stringify(voice));
+  const out = path.join(dir, 'index.html');
+  const stdout = execFileSync('node', [path.join(scripts, 'render.mjs'), path.join(dir, 'story.json'), '--repo', repo, '--out', out], { encoding: 'utf8' });
   const html = fs.readFileSync(out, 'utf8');
+  return withStdout ? { html, stdout } : html;
+}
+function extractData(html) {
+  const m = /<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(m, 'data block present and not cut short');
+  return m[1];
+}
+
+test('render shows no code, file names or anchors', () => {
+  const html = renderFixture();
   assert.ok(html.startsWith('<!DOCTYPE html>'));
-  const data = /<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(html);
-  assert.ok(data, 'data block present and not cut short');
-  const parsed = JSON.parse(data[1]);
-  assert.equal(parsed.scenes.length, 3);
-  assert.deepEqual(parsed.scenes[1].code[0].src[0], 'def handle(request):');
-  assert.match(parsed.scenes[1].narration, /<\/script>/);
+  for (const f of ['app.py', 'store.py', 'def ', 'evidence', 'class Store']) assert.ok(!html.includes(f), f);
 });
 
-test('render refuses an invalid story', { skip: 'replaced in Task 4' }, () => {
-  const bad = load(); bad.scenes[1].code[0].anchor = 'nope nope';
+test('render embeds voice audio and word timings when voice.json matches', () => {
+  const html = renderFixture({ voice: fakeVoice() });
+  assert.match(html, /"audio":\{"[a-z]/); assert.match(html, /"words":\{/);
+  const d = JSON.parse(extractData(html));
+  assert.equal(Object.keys(d.audio).length, 5);
+  assert.ok(d.timeline.every((t) => t.audio && t.duration === 6));
+});
+
+test('a scene edited after voicing loses its audio and warns', () => {
+  const { html, stdout } = renderFixture({ voice: fakeVoice({ staleScene: 's2' }), withStdout: true });
+  assert.match(stdout, /scene "s2": narration changed/);
+  const d = JSON.parse(extractData(html));
+  assert.ok(!d.audio.s2); assert.ok(!d.words.s2); assert.ok(d.audio.s1);
+  assert.equal(d.timeline[1].audio, false);
+});
+
+test('no voice.json renders captions-only with a note', () => {
+  const { html, stdout } = renderFixture({ withStdout: true });
+  assert.match(stdout, /captions only/);
+  assert.deepEqual(JSON.parse(extractData(html)).audio, {});
+});
+
+test('narration with & < quotes and </script> renders safely', () => {
+  const html = renderFixture({ mutate: (s) => { s.scenes[0].narration += ' (Aside) Tom & Jerry say "hi" </script><b>'; } }); // "(" keeps the jargon check from flagging "script"
+  assert.ok(!html.includes('</script><b>'));
+  assert.match(JSON.parse(extractData(html)).scenes[0].narration, /Tom & Jerry say "hi" <\/script><b>$/);
+});
+
+test('timeline uses voiced durations and estimates the rest', () => {
+  const t = timeline([{ id: 'a', narration: 'w '.repeat(23) }, { id: 'b', narration: 'w '.repeat(23) }], { voice: 'af_heart', scenes: { a: { hash: narrationHash('af_heart', 'w '.repeat(23)), duration: 7 } } });
+  assert.deepEqual(t.map((x) => [x.start, x.duration, x.audio]), [[0, 7, true], [7.8, 10, false]]);
+});
+
+test('the page-side hash matches voice.mjs narrationHash', () => {
+  for (const t of ['', 'a', 'w '.repeat(23), 'Café — naïve “quotes” & </script> 🙂', 'x'.repeat(200)]) assert.equal(hashNarration('af_heart', t), narrationHash('af_heart', t));
+});
+
+test('voice.mjs re-exports the same wordTimings as timeline.mjs', () => {
+  assert.equal(wordTimings, timelineWordTimings);
+});
+
+test('render refuses an invalid story', () => {
+  const bad = load(); bad.scenes[1].evidence[0].anchor = 'nope nope';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'er-'));
   fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(bad));
   const r = spawnSync('node', [path.join(scripts, 'render.mjs'), path.join(dir, 'story.json'), '--repo', repo, '--out', path.join(dir, 'x.html')]);
