@@ -2,18 +2,19 @@
 
 # explain-repo
 
-**Your coding agent gives you a narrated, animated tour of any codebase.**
+**Hand your PM a 2-minute tour of any repo.**
 
-[![ci](https://github.com/subash017/explain-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/subash017/explain-repo/actions/workflows/ci.yml) ![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen) ![license MIT](https://img.shields.io/badge/license-MIT-blue)
+[![ci](https://github.com/subash017/explain-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/subash017/explain-repo/actions/workflows/ci.yml) ![license MIT](https://img.shields.io/badge/license-MIT-blue)
 
-One command → one offline HTML file: an architecture map, one real flow traced end to end,
-and the actual source lines behind every sentence.
+Your coding agent reads the code and makes a short, narrated tour in plain English:
+what the project is, its main parts, one real example followed start to finish, and what
+it relies on. No code on screen. Made for people who don't write code.
 
-No API keys. No account. No upload. It runs inside the agent you already use.
+No API keys. No account. The voice runs on your own computer.
 
-![explain-repo walking through nanoGPT](docs/demo.gif)
+![explain-repo explaining nanoGPT](docs/demo.gif)
 
-[**▶ Watch the nanoGPT tour**](https://subash017.github.io/explain-repo/examples/nanoGPT/) · [Install](#install) · [How it works](#how-it-works)
+[**▶ Watch the demo with sound**](docs/demo.mp4) · [Install](#install) · [Examples](#examples)
 
 </div>
 
@@ -21,24 +22,45 @@ No API keys. No account. No upload. It runs inside the agent you already use.
 
 ## Why
 
-Opening an unfamiliar repo is still the slowest part of contributing to open source.
-READMEs tell you how to *install* a project, not how it *works*. Chatting with an agent
-helps, but the answer scrolls away and nobody else can reuse it.
+Engineers know what their repo does. Their product manager, director or customer often
+doesn't, and a README written for developers doesn't help them. The usual fix is a meeting
+where an engineer draws boxes on a whiteboard.
 
-`explain-repo` makes your agent do what a senior engineer does on your first day:
-draw the boxes, walk one request through them, and point at the exact lines.
+`explain-repo` makes that explanation once, as something you can send: a page or a video
+that answers three questions in about two minutes.
+
+1. **What is this?** What it does, in one sentence, and who it is for.
+2. **How does it work?** The 4–7 main parts in everyday words, and one real example
+   followed through them.
+3. **What does it rely on?** Outside services, data, graphics cards, settings for keys.
+   Only what the code shows.
 
 ## What you get
 
-- 🗺️ **An architecture map** with 4–8 components. Nobody needs 40 boxes.
-- 🎬 **A step-through tour** of one golden path, with an animated flow along each edge as you go.
-- 🔊 **Narration** read aloud by your browser's built-in voice, with words highlighted as they're spoken. You can mute it.
-- 📌 **The real code.** Snippets are pulled from disk at render time, with links to the exact lines on GitHub.
-- ✅ **Checked against the code.** Every code reference carries an *anchor*, a verbatim string that must appear in that line range. If the agent gets a line number wrong, the build fails instead of shipping a wrong explanation.
-- 🚪 **A "Start here" screen** with the best entry points for a first contribution.
-- 📦 **One self-contained HTML file.** It works offline. Commit it, host it on GitHub Pages, or attach it to an onboarding doc.
-- 🔗 **Links to any scene.** `index.html#scene-4` opens straight to that step, which is handy in code reviews and Slack threads.
-- 🎥 **A video export.** One command records a captioned MP4 (or GIF) you can post on X or LinkedIn.
+- **A tour page.** One HTML file that works offline. A map of the parts with an icon and an
+  everyday sentence for each, and an animated dot that follows the example from part to
+  part. It works on a phone.
+- **A narrator voice.** Generated on your computer with [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX)
+  and embedded in the page.
+- **Big captions** that highlight word by word as the voice speaks.
+- **Controls:** play/pause, back/next, mute, progress. Keys: `←` `→` `space` `m`.
+  Links to any scene with `index.html#scene-3`.
+- **Videos to share (optional).** A 16:9 MP4 and a 9:16 MP4, 1080p, with the voice and the
+  captions. A short GIF if you want one.
+- **Plain words, checked.** The validator rejects file names, names from the code and a
+  list of common engineering words unless they're explained in the same sentence.
+
+## How it stays accurate
+
+Plain language is easy to get wrong, so every scene and every "relies on" tile carries
+hidden evidence: a file, a line range, and a short piece of text copied exactly from that
+range. Every part on the map lists the real files behind it. Before
+anything is rendered, `validate.mjs` checks that each file exists, each range is real and
+each piece of text is where the agent says it is. If the agent gets it wrong, the build
+fails instead of shipping a wrong explanation.
+
+The evidence never appears in the tour. It stays in `explain-repo/story.json`, so anyone
+can audit the claims later.
 
 ## Install
 
@@ -54,8 +76,6 @@ or manually (Claude Code):
 git clone https://github.com/subash017/explain-repo ~/.claude/skills/explain-repo
 ```
 
-Requires Node.js 18+. Nothing else.
-
 ## Use
 
 Open any repo in your agent and say:
@@ -64,88 +84,98 @@ Open any repo in your agent and say:
 /explain-repo
 ```
 
-or just ask: *"explain how this repo works"*, *"walk me through the request flow"*,
-*"I want to contribute here, where do I start?"*
+or just ask: *"explain this repo to my PM"*, *"explain this project in plain English"*,
+*"what does this project do?"*
 
-The agent writes `explain-repo/story.json`, validates it against your code, and renders
-`explain-repo/index.html`. Open the file in your browser and press **Play**.
+The agent scans the repo, writes `explain-repo/story.json`, checks it against the code,
+records the voice and writes `explain-repo/index.html`. Open it in a browser and press
+**Play**.
 
-Keyboard: `←` `→` change scenes · `space` play or pause · `m` mute
+The first time, the voice is installed and its model downloaded (about 100 MB, one time).
+After that it works offline. If the download fails, you still get the page, with captions
+and your browser's built-in voice.
 
-### Post it
+### Make a video
 
 ```bash
-node ~/.claude/skills/explain-repo/scripts/export.mjs explain-repo/index.html --speed 1.6 --gif
+node ~/.claude/skills/explain-repo/scripts/export.mjs explain-repo/index.html
 ```
 
-This writes `explain-repo/tour.mp4` (and `tour.gif`): a silent video with the narration
-shown as highlighted captions, sized to fit X's 2:20 limit. It needs Playwright
-(`npm i -D playwright-core` is enough if you have Chrome) and ffmpeg. The script tells you
-if either is missing.
+This writes `explain-repo/tour.mp4` (16:9) and `explain-repo/tour-vertical.mp4` (9:16),
+both with sound. Use `--format landscape` or `--format vertical` for one, and `--gif` for a
+12-second GIF. It needs ffmpeg and Playwright with Chrome (`npm i -D playwright-core` is
+enough if Chrome is installed) and tells you if either is missing. It takes a few minutes
+per format. It won't make a silent video: if the voice wasn't recorded, it stops and says so.
+
+## Requirements
+
+- **Node.js 18+** for the page. Nothing else to install by hand.
+- **First voice run:** downloads about 100 MB, one time.
+- **Video:** ffmpeg and Chrome as well.
 
 ## How it works
 
 ```
- scripts/scan.mjs             ← languages, tree, manifests, entry points,
-          │                       symbol index with line numbers
+ scripts/scan.mjs          ← folder tree, entry points, line numbers,
+          │                    outside services the code uses
           ▼
  your agent reads the repo
           │
           ▼
-  explain-repo/story.json      ← components, edges, scenes, code refs + anchors
+ explain-repo/story.json   ← parts, scenes, narration + hidden evidence
           │
           ▼
-  scripts/validate.mjs         ← every file exists, every line range is real,
-          │                       every anchor is found where it's claimed
-          ▼
-  scripts/render.mjs           ← embeds the real source lines, lays out the map
+ scripts/validate.mjs      ← evidence is real, words are plain, length fits 2 minutes
           │
           ▼
-  explain-repo/index.html      ← one offline file, ~40 KB
+ scripts/voice.mjs         ← narrator voice per scene (Kokoro, local)
+          │
+          ▼
+ scripts/render.mjs        ← one offline HTML page
+          │
+          ▼
+ scripts/export.mjs        ← optional MP4s with sound
 ```
 
-The agent writes the explanation, and the scripts check it against your code. The skill is
-[`SKILL.md`](SKILL.md) plus a few small Node scripts with no dependencies (the optional
-video export uses Playwright). Read them in ten minutes.
+The agent writes the explanation, and the scripts check it. The skill is
+[`SKILL.md`](SKILL.md) plus a few small Node scripts. The format is documented in
+[`references/story-schema.md`](references/story-schema.md) and the writing rules in
+[`references/writing-guide.md`](references/writing-guide.md).
 
-You can also run the scripts yourself on a hand-written story:
+You can run the scripts yourself on a hand-written story:
 
 ```bash
 node scripts/validate.mjs path/to/story.json --repo path/to/repo
+node scripts/voice.mjs    path/to/story.json
 node scripts/render.mjs   path/to/story.json --repo path/to/repo --out tour.html
 ```
-
-The format is documented in [`references/story-schema.md`](references/story-schema.md).
 
 ## Examples
 
 | Repo | Tour |
 |---|---|
-| [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) | [▶ nanoGPT](https://subash017.github.io/explain-repo/examples/nanoGPT/), training a GPT end to end |
-| [karpathy/micrograd](https://github.com/karpathy/micrograd) | [▶ micrograd](https://subash017.github.io/explain-repo/examples/micrograd/), backprop in 150 lines |
-| [comet-ml/opik](https://github.com/comet-ml/opik) (Python SDK) | [▶ Opik](https://subash017.github.io/explain-repo/examples/opik-python-sdk/), how `@opik.track` becomes a trace |
+| [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) | [▶ nanoGPT](https://subash017.github.io/explain-repo/examples/nanoGPT/): a computer learns to write like Shakespeare |
+| [karpathy/micrograd](https://github.com/karpathy/micrograd) | [▶ micrograd](https://subash017.github.io/explain-repo/examples/micrograd/): how a computer learns from its mistakes, in a tiny project |
+| [comet-ml/opik](https://github.com/comet-ml/opik) (Python SDK) | [▶ Opik](https://subash017.github.io/explain-repo/examples/opik-python-sdk/): keeping a record of what an AI app did |
 
-**Made a tour of a well-known repo?** Open a PR adding it to `examples/`. Good tours get featured here.
+**Made a tour of a well-known repo?** Open a PR adding it to `examples/`.
 
 ## Roadmap
 
-- [x] MP4/GIF export, to post a tour on X or LinkedIn
-- [x] Deep links to scenes
-- [ ] `/explain-repo pr 123`: tour a pull request instead of the whole repo
-- [ ] Natural offline voices (Kokoro) as an option
-- [ ] Explanations in languages other than English
-- [ ] GitHub Action: refresh the tour on every release
+- [ ] Optional background music
+- [ ] Tours in languages other than English
+- [ ] `/explain-repo pr 123`: a tour of a pull request instead of the whole repo
 
 Ideas and PRs welcome. See the issues.
 
 ## Contributing
 
 ```bash
-node --test        # 11 tests, no install needed
+node --test        # no install needed
 ```
 
-The best contributions are new example tours and fixes to the layout of unusual graphs.
+Voice and video tests need Kokoro, Chrome and ffmpeg; they run with `EXPLAIN_REPO_E2E=1`.
 
 ## License
 
-MIT
+MIT. The Kokoro voice model is Apache-2.0.

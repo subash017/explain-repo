@@ -1,62 +1,112 @@
-# story.json schema
+# story.json schema (v2)
+
+The agent writes `explain-repo/story.json`. Everything a viewer sees comes from the plain
+fields (`label`, `plain`, `title`, `narration`). `files` and `evidence` are never shown;
+they are the proof the validator checks against the code.
 
 ```jsonc
 {
   "repo": {
-    "name": "nanoGPT",                       // required
-    "url": "https://github.com/karpathy/nanoGPT", // optional: enables "open on GitHub" links
-    "ref": "master",                          // optional: branch or commit for links
-    "tagline": "The simplest, fastest repo for training medium-sized GPTs.", // required, one line
-    "language": "Python"                      // optional
+    "name": "fixture",                               // required, shown on the title card
+    "tagline": "A tiny lookup service used by the tests." // required: plain answer to "what is this?"
   },
 
-  // The architecture map. 4–8 nodes is the sweet spot.
+  // The parts on the map. 4–7 is the sweet spot (warning above 8).
   "components": [
     {
-      "id": "data",                           // required, unique, [a-z0-9_-]
-      "label": "Data prep",                   // required, ≤ 18 chars (fits the box)
-      "kind": "data",                         // optional: entry | core | data | io | config | external
-      "files": ["data/shakespeare_char/prepare.py"], // required: real paths (files or dirs)
-      "blurb": "Tokenizes text into train.bin / val.bin" // optional, ≤ 60 chars
+      "id": "store",                                 // required, unique, letters/digits/_/-
+      "label": "Memory",                             // required, ≤ 16 chars, what it does for people
+      "icon": "🗄️",                                  // required, one emoji
+      "plain": "Remembers facts and looks them up by name.", // required, ≤ 80 chars, one sentence
+      "files": ["src/store.py"],                     // real paths (files or folders); hidden
+      "kind": "core"                                 // optional: "core" (default) or "external"
+    },
+    { "id": "user", "label": "Visitor", "icon": "🙂", "plain": "The person or system asking a question.", "files": [], "kind": "external" }
+  ],
+
+  // Arrows between parts. Animated when a scene lists them in "flow".
+  "edges": [
+    { "id": "e2", "from": "app", "to": "store", "label": "looks up" } // label: one or two everyday words
+  ],
+
+  // What the product depends on. Shown as tiles in the relies_on scene.
+  "relies_on": [
+    {
+      "icon": "🔗",
+      "label": "Shared address",                      // ≤ 16 chars
+      "plain": "An optional web address setting for a shared copy of the facts.", // ≤ 80 chars
+      "evidence": [{ "file": "src/store.py", "lines": [7, 7], "anchor": "STORE_URL" }]
     }
   ],
 
-  // Arrows between components. Drawn on the map; animated when a scene lists them.
-  "edges": [
-    { "id": "e1", "from": "data", "to": "train", "label": "train.bin" }
-  ],
-
-  // The tour. Shown in order.
+  // The tour, in order. 5–9 scenes.
   "scenes": [
     {
-      "id": "overview",                       // required, unique
-      "title": "The whole repo in 4 boxes",   // required, ≤ 50 chars
-      "narration": "Spoken text, 40–90 words, plain sentences.", // required
-      "focus": ["data", "train"],             // component ids to highlight (others dim)
-      "flow": ["e1"],                         // edge ids to animate, in order
-      "code": [                               // 0–2 code refs; renderer embeds real lines
-        {
-          "file": "train.py",
-          "lines": [116, 131],                // inclusive, ≤ 30 lines
-          "anchor": "def get_batch(split):",  // required: verbatim text inside the range
-          "note": "Random windows of block_size tokens; y is x shifted by one." // optional caption
-        }
+      "id": "s3",                                    // required, unique
+      "kind": "example",                             // what | parts | example | relies_on | recap
+      "title": "One question, start to finish",      // required, ≤ 40 chars
+      "narration": "Say a visitor asks about the name hello. ...", // 20–50 words, read aloud
+      "focus": ["user", "app", "store"],             // part ids to light up (others dim)
+      "flow": ["e1", "e2"],                          // edge ids to animate, in order
+      "evidence": [                                  // 1–2 refs; hidden, checked
+        { "file": "src/app.py", "lines": [4, 8], "anchor": "def handle(request):" }
       ]
     }
-  ],
-
-  // Optional: shown on the final screen as contributor entry points.
-  "start_here": [
-    { "title": "Change the model size", "file": "config/train_shakespeare_char.py", "why": "Every hyperparameter is a plain global." }
   ]
 }
 ```
 
-Validation rules (enforced by `scripts/validate.mjs`):
+A complete, valid example is `test/fixture/story.json`.
 
-- every `components[].files` path exists in the repo
-- every edge `from`/`to`, scene `focus`, scene `flow` id exists
-- every code ref file exists, `lines` within the file, range ≤ 30 lines,
-  and `anchor` appears verbatim inside the range
-- narration 15–140 words; titles ≤ 50 chars; labels ≤ 18 chars
-- at least 3 scenes; ids unique
+## Validation rules
+
+`scripts/validate.mjs` enforces these. Errors stop the render; warnings don't.
+
+**Repo**
+- `repo.name` and `repo.tagline` required. The tagline is checked for jargon.
+- `start_here` is an error (removed in v2).
+
+**Components**
+- At least one. More than 8 is a warning.
+- `id` unique, letters, digits, `_` or `-`.
+- `label` required, at most 16 characters. `icon` required. `plain` required, at most 80
+  characters. Label and plain are checked for jargon.
+- `files`: at least one existing path, unless `kind` is `"external"`. Every path must exist.
+- `kind` other than `core`/`external` is a warning. `blurb` is a warning (use `plain`).
+
+**Edges**
+- `id` unique. `from` and `to` must be component ids.
+
+**relies_on**
+- At least one tile. Each needs `icon`, `label` (≤ 16), `plain` (≤ 80), both jargon-checked,
+  and at least one `evidence` ref.
+
+**Scenes**
+- 5 to 9 scenes. `id` unique. `kind` is one of `what`, `parts`, `example`, `relies_on`,
+  `recap`. At least one `example` scene and one `relies_on` scene.
+- `title` required, at most 40 characters. Title and narration are checked for jargon.
+- `narration` 20–50 words. Markdown or code symbols (`` ` * # ``) are a warning.
+- `focus` ids must be components; `flow` ids must be edges.
+- At least one `evidence` ref. More than 2 is a warning. `code` is an error (renamed to
+  `evidence`).
+
+**Length**
+- At most 280 words of narration in total.
+- Estimated length = words ÷ 2.3 + 0.8 s per scene. Over 135 s (2:15) is a warning naming
+  the longest scene.
+
+**Evidence refs** (`{ file, lines: [start, end], anchor }`)
+- `file` exists inside the repo.
+- `lines` are 1-based, start ≤ end, within the file, at most 30 lines.
+- `anchor` appears exactly as written inside that range. If it is elsewhere in the file,
+  the error says which line it was found at.
+
+**Jargon** (`scripts/jargon.mjs`)
+- Always flagged: anything that looks like code — `snake_case`, `camelCase` (a lowercase
+  start with a capital inside, so "nanoGPT" too) and `name.ext` file names.
+- Flagged unless the same sentence explains it: function, class, method, API, endpoint,
+  server, database, query, token, tensor, deploy, deployment, repo, repository, commit,
+  branch, library, framework, module, script, variable, parameter, JSON, SDK, CLI, runtime,
+  compile, backend, frontend, async, decorator, gradient, embedding, regex, and their
+  plural and -ed/-ing forms. A sentence counts as explaining when it contains a
+  parenthesis or "— that is" / "— which".
