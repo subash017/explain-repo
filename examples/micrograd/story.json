@@ -3,118 +3,279 @@
     "name": "micrograd",
     "url": "https://github.com/karpathy/micrograd",
     "ref": "7bc720e951fe422b8f8814aa5aa1b64121d26b4c",
-    "tagline": "A tiny scalar-valued autograd engine and a neural net library on top of it.",
-    "language": "Python"
+    "tagline": "A tiny, readable version of how a computer learns from its mistakes."
   },
   "components": [
-    { "id": "demo", "label": "Training demo", "kind": "entry", "files": ["demo.ipynb"], "blurb": "Trains a small MLP on the two-moons dataset" },
-    { "id": "nn", "label": "Neural net", "kind": "core", "files": ["micrograd/nn.py"], "blurb": "Neuron, Layer and MLP, built from Values" },
-    { "id": "value", "label": "Value + ops", "kind": "core", "files": ["micrograd/engine.py"], "blurb": "A scalar that remembers how it was made" },
-    { "id": "backprop", "label": "Backprop", "kind": "core", "files": ["micrograd/engine.py"], "blurb": "Topological sort, then the chain rule in reverse" },
-    { "id": "tests", "label": "Tests", "kind": "io", "files": ["test/test_engine.py"], "blurb": "Checks every gradient against PyTorch" },
-    { "id": "torch", "label": "PyTorch", "kind": "external", "files": [], "blurb": "Used only in tests as the reference answer" }
+    {
+      "id": "lesson",
+      "label": "Demo lesson",
+      "icon": "📓",
+      "plain": "A worked example that teaches the network to sort dots.",
+      "files": [
+        "demo.ipynb"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "network",
+      "label": "Network builder",
+      "icon": "🕸️",
+      "plain": "Stacks simple units into a tiny brain with adjustable dials.",
+      "files": [
+        "micrograd/nn.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "tracer",
+      "label": "Blame tracer",
+      "icon": "🔍",
+      "plain": "Walks back through every step to see which dials mattered.",
+      "files": [
+        "micrograd/engine.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "numbers",
+      "label": "Smart numbers",
+      "icon": "🔢",
+      "plain": "Numbers that remember how they were made.",
+      "files": [
+        "micrograd/engine.py"
+      ],
+      "kind": "core"
+    }
   ],
   "edges": [
-    { "id": "e_build", "from": "demo", "to": "nn", "label": "MLP(2, [16,16,1])" },
-    { "id": "e_values", "from": "nn", "to": "value", "label": "w, b, activations" },
-    { "id": "e_graph", "from": "value", "to": "backprop", "label": "_prev, _backward" },
-    { "id": "e_grads", "from": "backprop", "to": "demo", "label": "p.grad" },
-    { "id": "e_test", "from": "tests", "to": "value", "label": "same expression" },
-    { "id": "e_torch", "from": "tests", "to": "torch", "label": "compare" }
+    {
+      "id": "e_builds",
+      "from": "lesson",
+      "to": "network",
+      "label": "builds"
+    },
+    {
+      "id": "e_madeof",
+      "from": "network",
+      "to": "numbers",
+      "label": "made of"
+    },
+    {
+      "id": "e_asks",
+      "from": "lesson",
+      "to": "tracer",
+      "label": "asks"
+    },
+    {
+      "id": "e_walks",
+      "from": "tracer",
+      "to": "numbers",
+      "label": "walks back"
+    }
   ],
-  "scenes": [
+  "relies_on": [
     {
-      "id": "overview",
-      "title": "Backprop in about 150 lines",
-      "narration": "micrograd is the smallest honest version of what PyTorch does. Engine dot py defines a Value, a single number that remembers how it was computed, and can run backpropagation through that history. Nn dot py builds neurons, layers and a multi layer perceptron out of Values. The demo notebook trains one, and the tests check every gradient against PyTorch. We will follow one training step from forward to update.",
-      "focus": [],
-      "flow": []
-    },
-    {
-      "id": "value",
-      "title": "A number with a memory",
-      "narration": "Everything starts with the Value class. It holds data, the actual number, and grad, the derivative of the final output with respect to this number, which starts at zero. It also keeps the set of Values it was made from, a label for the operation, and a backward function that does nothing until an operation fills it in. That memory is the whole computation graph.",
-      "focus": ["value"],
-      "flow": [],
-      "code": [
-        { "file": "micrograd/engine.py", "lines": [2, 11], "anchor": "class Value:", "note": "_prev and _backward are the graph: parents, and how to push gradient into them." }
+      "icon": "🏠",
+      "label": "Nothing outside",
+      "plain": "The core needs only the Python language: no internet, no accounts.",
+      "evidence": [
+        {
+          "file": "setup.py",
+          "lines": [
+            15,
+            21
+          ],
+          "anchor": "python_requires='>=3.6'"
+        }
       ]
     },
     {
-      "id": "ops",
-      "title": "Every operation writes its own derivative",
-      "narration": "When you add or multiply two Values, the result is a new Value that lists both inputs as children. Right next to the forward math, the operation defines a tiny backward function with its local derivative. For addition, the gradient simply flows through to both inputs. For multiplication, each input receives the other input's value times the output gradient. Notice the plus equals: gradients accumulate when a value is used twice.",
-      "focus": ["value"],
-      "flow": [],
-      "code": [
-        { "file": "micrograd/engine.py", "lines": [13, 22], "anchor": "def __add__(self, other):" },
-        { "file": "micrograd/engine.py", "lines": [24, 33], "anchor": "self.grad += other.data * out.grad", "note": "The chain rule, one operation at a time." }
+      "icon": "🧪",
+      "label": "PyTorch checks",
+      "plain": "Its self-checks compare answers with PyTorch, a well-known AI toolkit.",
+      "evidence": [
+        {
+          "file": "test/test_engine.py",
+          "lines": [
+            1,
+            1
+          ],
+          "anchor": "import torch"
+        }
       ]
     },
     {
-      "id": "neuron",
-      "title": "A neuron is just Values multiplied",
-      "narration": "Nn dot py never touches derivatives. A neuron holds a list of random weights and a bias, each one a Value. Calling it multiplies inputs by weights, sums them starting from the bias, and applies ReLU unless it is the output layer. Because every step uses Value operations, the neuron quietly builds a computation graph as it runs.",
-      "focus": ["nn", "value"],
-      "flow": ["e_values"],
-      "code": [
-        { "file": "micrograd/nn.py", "lines": [13, 25], "anchor": "act = sum((wi*xi for wi,xi in zip(self.w, x)), self.b)", "note": "sum() starts from self.b, so the bias is added for free." }
-      ]
-    },
-    {
-      "id": "mlp",
-      "title": "Layers stack into an MLP",
-      "narration": "A layer is a list of neurons that all see the same inputs. An MLP chains layers so each one's output feeds the next. The demo builds MLP of two, sixteen, sixteen, one: two inputs, two hidden layers of sixteen, and a single score. Look at the nonlin argument: every layer uses ReLU except the last, so the final score can be any number.",
-      "focus": ["demo", "nn"],
-      "flow": ["e_build"],
-      "code": [
-        { "file": "micrograd/nn.py", "lines": [45, 57], "anchor": "nonlin=i!=len(nouts)-1", "note": "parameters() flattens every weight and bias so the optimizer can loop over them." }
-      ]
-    },
-    {
-      "id": "backward",
-      "title": "Backward: sort, then reverse",
-      "narration": "Calling backward on the loss does two things. First it walks the graph depth first to build a topological order, so every node appears after everything it depends on. Then it sets the loss gradient to one and visits nodes in reverse, calling each stored backward function. By the time it finishes, every weight in the network knows how it affected the loss.",
-      "focus": ["value", "backprop"],
-      "flow": ["e_graph"],
-      "code": [
-        { "file": "micrograd/engine.py", "lines": [54, 70], "anchor": "for v in reversed(topo):", "note": "Same algorithm as PyTorch's autograd, minus tensors and GPUs." }
-      ]
-    },
-    {
-      "id": "step",
-      "title": "One training step",
-      "narration": "The demo's loop is the classic recipe. Run the model on the dataset to get a loss. Reset every gradient to zero, because they accumulate. Call backward. Then nudge each parameter's data against its gradient, with a learning rate that decays over a hundred steps. That is stochastic gradient descent, written in four lines of plain Python, and it gets the moons dataset to full accuracy.",
-      "focus": ["backprop", "demo", "nn"],
-      "flow": ["e_grads"],
-      "code": [
-        { "file": "micrograd/nn.py", "lines": [4, 11], "anchor": "p.grad = 0", "note": "zero_grad is needed because _backward uses +=. Forget it and gradients pile up across steps." }
-      ]
-    },
-    {
-      "id": "tests",
-      "title": "Trust, but verify against PyTorch",
-      "narration": "How do you know the gradients are right? The tests write the same messy expression twice, once with micrograd Values and once with PyTorch tensors, then run backward on both. They assert the forward results match and the gradients match. PyTorch is only needed here, as the reference answer. The engine itself has no dependencies at all.",
-      "focus": ["tests", "value", "torch"],
-      "flow": ["e_test", "e_torch"],
-      "code": [
-        { "file": "test/test_engine.py", "lines": [4, 26], "anchor": "assert xmg.grad == xpt.grad.item()" }
-      ]
-    },
-    {
-      "id": "start",
-      "title": "Where to start",
-      "narration": "Read engine dot py top to bottom first. It is under a hundred lines. Then try a classic exercise: add a new operation such as tanh or exp. Write the forward value, define its backward with the local derivative, and add a test that compares it with PyTorch. ReLU is the perfect template. If that works, you understand backpropagation for real.",
-      "focus": ["value", "tests"],
-      "flow": [],
-      "code": [
-        { "file": "micrograd/engine.py", "lines": [45, 52], "anchor": "def relu(self):", "note": "Copy this shape: forward value, then a _backward with the local derivative." }
+      "icon": "🌙",
+      "label": "Demo helpers",
+      "plain": "The demo borrows popular add-ons to make sample dots and draw charts.",
+      "evidence": [
+        {
+          "file": "demo.ipynb",
+          "lines": [
+            71,
+            72
+          ],
+          "anchor": "make_moons(n_samples=100, noise=0.1)"
+        }
       ]
     }
   ],
-  "start_here": [
-    { "title": "Add tanh or exp", "file": "micrograd/engine.py", "why": "Copy relu: forward value, local derivative in _backward." },
-    { "title": "Test it against PyTorch", "file": "test/test_engine.py", "why": "Same expression twice, assert data and grad match." },
-    { "title": "Train something new", "file": "demo.ipynb", "why": "Swap the moons dataset for your own 2D points." }
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What micro grad is",
+      "narration": "micro grad shows, in about a hundred and fifty lines, how a computer learns from its mistakes. It is the core trick of modern AI, shrunk until a person can read every line. Its author calls it useful for teaching.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            6,
+            6
+          ],
+          "anchor": "about 100 and 50 lines of code respectively"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Four parts",
+      "narration": "Four parts. Smart numbers remember how each one was made. The blame tracer walks back through those steps to see which numbers mattered. The network builder stacks simple units into a tiny brain. A demo lesson puts it all to work.",
+      "focus": [
+        "numbers",
+        "tracer",
+        "network",
+        "lesson"
+      ],
+      "flow": [
+        "e_madeof",
+        "e_walks"
+      ],
+      "evidence": [
+        {
+          "file": "micrograd/engine.py",
+          "lines": [
+            5,
+            11
+          ],
+          "anchor": "self._prev = set(_children)"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "The demo: sort the dots",
+      "narration": "Here is the demo that ships with it. A hundred dots are scattered in two curved shapes, like two crescent moons. The lesson builds a small brain with about three hundred dials and asks it which moon each dot belongs to.",
+      "focus": [
+        "lesson",
+        "network"
+      ],
+      "flow": [
+        "e_builds"
+      ],
+      "evidence": [
+        {
+          "file": "demo.ipynb",
+          "lines": [
+            96,
+            96
+          ],
+          "anchor": "model = MLP(2, [16, 16, 1])"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Finding the blame",
+      "narration": "At first it is guessing, and gets only half right. The lesson scores how wrong it was. Then the blame tracer walks backwards through every little sum and works out which dials pushed the score the wrong way, and by how much.",
+      "focus": [
+        "lesson",
+        "tracer",
+        "numbers"
+      ],
+      "flow": [
+        "e_asks",
+        "e_walks"
+      ],
+      "evidence": [
+        {
+          "file": "micrograd/engine.py",
+          "lines": [
+            54,
+            70
+          ],
+          "anchor": "for v in reversed(topo):"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Nudge and repeat",
+      "narration": "Each dial is nudged a little in the better direction, and the whole loop runs again, a hundred times. By the last round the brain puts every dot with the right moon.",
+      "focus": [
+        "lesson",
+        "network"
+      ],
+      "flow": [
+        "e_builds"
+      ],
+      "evidence": [
+        {
+          "file": "demo.ipynb",
+          "lines": [
+            259,
+            271
+          ],
+          "anchor": "p.data -= learning_rate * p.grad"
+        },
+        {
+          "file": "demo.ipynb",
+          "lines": [
+            253,
+            253
+          ],
+          "anchor": "step 99 loss 0.010978370135492717, accuracy 100.0%"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "It relies on almost nothing. The core runs on the Python language alone: no internet, no accounts, nothing to pay for. Its self checks compare answers with PyTorch, a well known AI toolkit, and the demo borrows popular add-ons for dots and charts.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "test/test_engine.py",
+          "lines": [
+            1,
+            2
+          ],
+          "anchor": "import torch"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: micro grad makes a guess, measures how wrong it was, traces the blame back to every dial, and nudges them, over and over. Its author later used the same idea to build a small text writer like GPT.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            47,
+            47
+          ],
+          "anchor": "builds on a more efficient and better version of the autograd engine here"
+        }
+      ]
+    }
   ]
 }

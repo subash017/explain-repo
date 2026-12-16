@@ -1,134 +1,310 @@
 {
   "repo": {
-    "name": "Opik · Python SDK",
+    "name": "Opik Python SDK",
     "url": "https://github.com/comet-ml/opik",
-    "ref": "316de6f5b3a04e883048a944ba6e1d31b1401e50",
-    "tagline": "How one @opik.track decorator turns a Python function call into a trace on the Opik server.",
-    "language": "Python"
+    "ref": "e60bc8ba74a653b2ad4b5f89a5de3e1774d90e86",
+    "tagline": "Writes down what an AI app was asked and what it answered, so a team can look back."
   },
   "components": [
-    { "id": "user", "label": "@opik.track", "kind": "entry", "files": ["sdks/python/src/opik/decorator/tracker.py"], "blurb": "The decorator you put on your LLM functions" },
-    { "id": "decorator", "label": "Track decorator", "kind": "core", "files": ["sdks/python/src/opik/decorator/base_track_decorator.py"], "blurb": "Wraps sync, async and generator functions" },
-    { "id": "context", "label": "Context stack", "kind": "core", "files": ["sdks/python/src/opik/context_storage.py"], "blurb": "ContextVar stacks of open traces and spans" },
-    { "id": "client", "label": "Opik client", "kind": "core", "files": ["sdks/python/src/opik/api_objects/opik_client.py", "sdks/python/src/opik/api_objects/span/span_client.py"], "blurb": "Turns span data into messages" },
-    { "id": "streamer", "label": "Streamer", "kind": "io", "files": ["sdks/python/src/opik/message_processing/streamer.py", "sdks/python/src/opik/message_processing/batching"], "blurb": "Preprocesses and batches messages" },
-    { "id": "consumer", "label": "Queue consumer", "kind": "io", "files": ["sdks/python/src/opik/message_processing/queue_consumer.py", "sdks/python/src/opik/message_processing/processors/online_message_processor.py"], "blurb": "Background thread that sends batches over HTTP" },
-    { "id": "backend", "label": "Opik server", "kind": "external", "files": [], "blurb": "Self-hosted or Comet cloud REST API" }
+    {
+      "id": "app",
+      "label": "Your AI app",
+      "icon": "🤖",
+      "plain": "The program being watched, with one label added to a step.",
+      "files": [],
+      "kind": "external"
+    },
+    {
+      "id": "notes",
+      "label": "Note-taker",
+      "icon": "📝",
+      "plain": "Writes down what went in, what came out, and how long it took.",
+      "files": [
+        "sdks/python/src/opik/decorator"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "outbox",
+      "label": "Outbox",
+      "icon": "📮",
+      "plain": "Gathers notes and sends them in bundles, without slowing the app.",
+      "files": [
+        "sdks/python/src/opik/message_processing"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "icon": "⚙️",
+      "plain": "Knows where to send the notes and which account key to use.",
+      "files": [
+        "sdks/python/src/opik/config.py",
+        "sdks/python/src/opik/configurator"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "site",
+      "label": "Opik website",
+      "icon": "📊",
+      "plain": "Where people open each record and see what happened.",
+      "files": [],
+      "kind": "external"
+    }
   ],
   "edges": [
-    { "id": "e_wrap", "from": "user", "to": "decorator", "label": "wrapper()" },
-    { "id": "e_push", "from": "decorator", "to": "context", "label": "push span" },
-    { "id": "e_pop", "from": "context", "to": "decorator", "label": "pop span" },
-    { "id": "e_send", "from": "decorator", "to": "client", "label": "span" },
-    { "id": "e_put", "from": "client", "to": "streamer", "label": "put(message)" },
-    { "id": "e_queue", "from": "streamer", "to": "consumer", "label": "batch" },
-    { "id": "e_http", "from": "consumer", "to": "backend", "label": "create_spans" }
+    {
+      "id": "e_call",
+      "from": "app",
+      "to": "notes",
+      "label": "each call"
+    },
+    {
+      "id": "e_notes",
+      "from": "notes",
+      "to": "outbox",
+      "label": "notes"
+    },
+    {
+      "id": "e_send",
+      "from": "outbox",
+      "to": "site",
+      "label": "sends"
+    },
+    {
+      "id": "e_where",
+      "from": "settings",
+      "to": "outbox",
+      "label": "where to"
+    }
   ],
-  "scenes": [
+  "relies_on": [
     {
-      "id": "overview",
-      "title": "From one decorator to a trace",
-      "narration": "Opik is an open source platform for tracing and evaluating LLM apps. This tour follows the Python SDK's hottest path: you decorate a function with opik dot track, call it, and a trace appears in the Opik dashboard. Along the way we will see a context stack that tracks nesting, a client that turns spans into messages, a batching streamer, and a background thread that ships everything over HTTP.",
-      "focus": [],
-      "flow": []
-    },
-    {
-      "id": "wrap",
-      "title": "track wraps your function",
-      "narration": "opik dot track is a single module level instance of a decorator class. When it wraps a normal function, the wrapper first checks whether tracing is active. If not, it just calls your function and gets out of the way. Otherwise it runs a before call hook, calls your function, catches any exception to record it, runs an after call hook, and then re raises the error so your code behaves exactly as before.",
-      "focus": ["user", "decorator"],
-      "flow": ["e_wrap"],
-      "code": [
-        { "file": "sdks/python/src/opik/decorator/tracker.py", "lines": [95, 98], "anchor": "track = _decorator.track" },
-        { "file": "sdks/python/src/opik/decorator/base_track_decorator.py", "lines": [336, 352], "anchor": "if not tracing_runtime_config.is_tracing_active():", "note": "Separate wrappers exist for async functions and sync and async generators." }
+      "icon": "☁️",
+      "label": "Where notes go",
+      "plain": "Comet's online service with an account key, or a company's own copy.",
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/config.py",
+          "lines": [
+            30,
+            31
+          ],
+          "anchor": "https://www.comet.com/opik/api/"
+        },
+        {
+          "file": "sdks/python/src/opik/config.py",
+          "lines": [
+            30,
+            31
+          ],
+          "anchor": "http://localhost:5173/api/"
+        }
       ]
     },
     {
-      "id": "start",
-      "title": "Before the call: open a span",
-      "narration": "Before your function runs, the decorator builds span parameters from the function name and its arguments, then asks a helper to create a span that respects the current context. If there is no trace yet, this call becomes the root and a new trace is started. The fresh span is pushed onto the context stack, and can optionally be logged right away so long running calls show up immediately.",
-      "focus": ["decorator", "context"],
-      "flow": ["e_push"],
-      "code": [
-        { "file": "sdks/python/src/opik/decorator/base_track_decorator.py", "lines": [760, 779], "anchor": "context_storage.add_span_data(span_creation_result.span_data)" }
+      "icon": "🐞",
+      "label": "Error reports",
+      "plain": "Sends its own error reports to Sentry by default; can be switched off.",
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/config.py",
+          "lines": [
+            205,
+            208
+          ],
+          "anchor": "sentry_enable: bool = True"
+        }
       ]
     },
     {
-      "id": "context",
-      "title": "Nesting comes from ContextVars",
-      "narration": "How does Opik know that one tracked function was called inside another? The context storage keeps a stack of open spans in a Python ContextVar, so threads and async tasks each get their own isolated stack. The class docstring spells out a rule worth noticing: never mutate the stack, always build a new tuple. Pushing a span is literally the old tuple plus one.",
-      "focus": ["context"],
-      "flow": [],
-      "code": [
-        { "file": "sdks/python/src/opik/context_storage.py", "lines": [11, 19], "anchor": "This class uses ContextVars to maintain isolated stacks across different" },
-        { "file": "sdks/python/src/opik/context_storage.py", "lines": [174, 176], "anchor": "self._spans_data_stack_context.set(stack + (span,))", "note": "Immutable tuples keep concurrent contexts from corrupting each other." }
-      ]
-    },
-    {
-      "id": "end",
-      "title": "After the call: close and send",
-      "narration": "When your function returns, the decorator pops the span, and the trace if this was the root, off the context stack. It records the output, or the error details if something was raised, stamps an end time, and hands the finished span to the global Opik client. Then it does the same for the trace. If you asked for flush, it also waits for everything to be sent.",
-      "focus": ["context", "decorator", "client"],
-      "flow": ["e_pop", "e_send"],
-      "code": [
-        { "file": "sdks/python/src/opik/decorator/base_track_decorator.py", "lines": [566, 589], "anchor": "client.__internal_api__span__(**span_data_to_end.as_parameters)" }
-      ]
-    },
-    {
-      "id": "message",
-      "title": "Spans become messages",
-      "narration": "The client never makes an HTTP call here. It fills in an id, a timestamp and the project name, and then the span client wraps everything into a create span message and puts it on the message streamer. Your function has already returned at this point. Logging is fire and forget, which is why tracing adds very little latency to your LLM calls.",
-      "focus": ["client", "streamer"],
-      "flow": ["e_put"],
-      "code": [
-        { "file": "sdks/python/src/opik/api_objects/span/span_client.py", "lines": [371, 393], "anchor": "message_streamer.put(create_span_message)" }
-      ]
-    },
-    {
-      "id": "batch",
-      "title": "The streamer batches",
-      "narration": "The streamer runs each message through preprocessors in a fixed order. First, embedded attachments are extracted so large files upload separately. Then the batching preprocessor swallows single span messages and groups them. A batch is flushed onto the queue when it reaches a thousand spans or two seconds pass, whichever comes first. Thousands of tiny requests become a few large ones.",
-      "focus": ["streamer"],
-      "flow": [],
-      "code": [
-        { "file": "sdks/python/src/opik/message_processing/streamer.py", "lines": [56, 76], "anchor": "preprocessed_message = self._batch_preprocessor.preprocess(" },
-        { "file": "sdks/python/src/opik/message_processing/batching/batch_manager_constuctors.py", "lines": [7, 8], "anchor": "CREATE_SPANS_MESSAGE_BATCHER_FLUSH_INTERVAL_SECONDS = 2.0" }
-      ]
-    },
-    {
-      "id": "consumer",
-      "title": "A background thread ships it",
-      "narration": "Queue consumers are daemon threads that loop forever, pulling messages off the queue. If a message is due, it goes to the message processor. If the Opik server answers that ingestion is rate limited, the consumer pushes the message back with a later delivery time and pauses for exactly as long as the server asked. Your app never sees that backpressure.",
-      "focus": ["streamer", "consumer"],
-      "flow": ["e_queue"],
-      "code": [
-        { "file": "sdks/python/src/opik/message_processing/queue_consumer.py", "lines": [42, 70], "anchor": "if message.delivery_time <= now:" }
-      ]
-    },
-    {
-      "id": "http",
-      "title": "Finally, one REST call",
-      "narration": "The online message processor maps each message type to a handler. For a batch of spans, it truncates any payload over the size limit, then makes a single call to the generated REST client's create spans endpoint. That is the first network request in the whole journey, and it carries up to a thousand spans at once.",
-      "focus": ["consumer", "backend"],
-      "flow": ["e_http"],
-      "code": [
-        { "file": "sdks/python/src/opik/message_processing/processors/online_message_processor.py", "lines": [486, 498], "anchor": "self._rest_client.spans.create_spans(spans=batch)" }
-      ]
-    },
-    {
-      "id": "start_here",
-      "title": "Where to start",
-      "narration": "One practical lesson from this design: because sending happens on a daemon thread every couple of seconds, a short script can exit before its traces leave. That is what flush tracker is for, so call it at the end of scripts and notebooks. To contribute, start with the decorator for integration work, the batching folder for performance, or the context storage for tricky async and threading bugs.",
-      "focus": ["user", "decorator", "streamer", "context"],
-      "flow": [],
-      "code": [
-        { "file": "sdks/python/src/opik/decorator/tracker.py", "lines": [90, 92], "anchor": "def flush_tracker(timeout: Optional[int] = None) -> None:", "note": "Blocks until queued messages are sent." }
+      "icon": "📈",
+      "label": "Usage stats",
+      "plain": "Tells Comet which features are used, not the content; can be off.",
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/config.py",
+          "lines": [
+            218,
+            223
+          ],
+          "anchor": "never their payloads"
+        }
       ]
     }
   ],
-  "start_here": [
-    { "title": "Integrations and the decorator", "file": "sdks/python/src/opik/decorator/base_track_decorator.py", "why": "Every framework integration builds on BaseTrackDecorator." },
-    { "title": "Throughput and batching", "file": "sdks/python/src/opik/message_processing/batching/batch_manager_constuctors.py", "why": "Batch sizes and flush intervals for every message type." },
-    { "title": "Async and threading bugs", "file": "sdks/python/src/opik/context_storage.py", "why": "The ContextVar rules for nested spans live here." }
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What this is",
+      "narration": "Opik, from the company Comet, helps teams check how their AI apps behave. This tour covers one piece: the add-on a Python app installs so each question and answer it handles is written down and shown on the Opik website.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "sdks/python/README.md",
+          "lines": [
+            8,
+            10
+          ],
+          "anchor": "Opik is an open-source LLM evaluation platform by"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Five pieces",
+      "narration": "Five pieces. Your AI app is the program being watched. A note-taker sits on any step you label. An outbox gathers its notes and sends them in bundles. Settings say where to send them. The Opik website shows the result.",
+      "focus": [
+        "app",
+        "notes",
+        "outbox",
+        "settings",
+        "site"
+      ],
+      "flow": [
+        "e_call",
+        "e_notes",
+        "e_where",
+        "e_send"
+      ],
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/decorator/base_track_decorator.py",
+          "lines": [
+            335,
+            354
+          ],
+          "anchor": "result = func(*args, **kwargs)"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "One question goes in",
+      "narration": "Take the example from the guide. A developer labels one step that answers questions, then asks it: Hello, Opik. Before the step runs, the note-taker writes down the question, the time, and which step it was.",
+      "focus": [
+        "app",
+        "notes"
+      ],
+      "flow": [
+        "e_call"
+      ],
+      "evidence": [
+        {
+          "file": "sdks/python/README.md",
+          "lines": [
+            104,
+            117
+          ],
+          "anchor": "my_llm_function(\"Hello, Opik!\")"
+        },
+        {
+          "file": "sdks/python/src/opik/decorator/base_track_decorator.py",
+          "lines": [
+            467,
+            488
+          ],
+          "anchor": "return add_start_candidates("
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "The answer is noted",
+      "narration": "The step replies: Echoing, Hello, Opik. The note-taker adds that answer and the finish time, or the error if something broke, and drops the finished note in the outbox. The app carries on without waiting for the upload.",
+      "focus": [
+        "notes",
+        "outbox"
+      ],
+      "flow": [
+        "e_notes"
+      ],
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/decorator/base_track_decorator.py",
+          "lines": [
+            582,
+            590
+          ],
+          "anchor": "client.__internal_api__trace__(**trace_data_to_end.as_parameters)"
+        },
+        {
+          "file": "sdks/python/src/opik/api_objects/opik_client.py",
+          "lines": [
+            369,
+            385
+          ],
+          "anchor": "self._streamer.put(create_trace_message)"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Off to the website",
+      "narration": "In the background, the outbox bundles notes together and sends them to the address in the settings. On the Opik website, someone on the team can now open that record and see the question, the answer, and how long it took.",
+      "focus": [
+        "outbox",
+        "settings",
+        "site"
+      ],
+      "flow": [
+        "e_where",
+        "e_send"
+      ],
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/message_processing/processors/online_message_processor.py",
+          "lines": [
+            500,
+            510
+          ],
+          "anchor": "self._rest_client.traces.create_traces(traces=batch)"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "It needs somewhere to send notes: Comet's online service with an account key, or a copy of Opik a company runs itself. By default it also sends its own error reports to Sentry, and feature use counts to Comet. Both can be switched off.",
+      "focus": [
+        "settings",
+        "site"
+      ],
+      "evidence": [
+        {
+          "file": "sdks/python/src/opik/config.py",
+          "lines": [
+            122,
+            135
+          ],
+          "anchor": "url_override: str = OPIK_URL_CLOUD"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: label a step in your AI app, and Opik quietly notes each question, answer and timing, then sends them to a website where your team can look back at what happened.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "sdks/python/README.md",
+          "lines": [
+            120,
+            120
+          ],
+          "anchor": "Traces will appear in your configured Opik project."
+        }
+      ]
+    }
   ]
 }

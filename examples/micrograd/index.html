@@ -2,422 +2,755 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>micrograd — explained</title>
-<meta name="description" content="A tiny scalar-valued autograd engine and a neural net library on top of it.">
+<meta name="description" content="A tiny, readable version of how a computer learns from its mistakes.">
 <style>
 :root{
-  --board:#1c2624; --board2:#22302d; --chalk:#ece8dc; --dim:#8f9a94; --line:#3a4a46;
-  --yellow:#f3d36b; --pink:#f2a3a3; --blue:#8fcbe6; --green:#a8dca0; --violet:#c7b4f0; --orange:#f4b77a;
-  --code:#131b1a; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --bg:#f6f5f1; --bg2:#eeece6; --surface:#ffffff; --ink:#16171b; --ink2:#3d4048; --muted:#71747c; --faint:#b4b6bc;
+  --line:#d6d4cd; --accent:#3557d4; --accent-ink:#2440a8; --accent-soft:#e8edfd; --glow:rgba(53,87,212,.28);
+  --shadow:0 1px 2px rgba(22,23,27,.05),0 10px 30px rgba(22,23,27,.07);
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans","Liberation Sans",sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";
+  --emoji:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--board);color:var(--chalk);font-family:var(--sans)}
-body{background:
-  radial-gradient(1200px 600px at 20% -10%,#2a3a36 0%,transparent 60%),
-  radial-gradient(900px 500px at 110% 110%,#243230 0%,transparent 60%),var(--board);}
-.app{display:grid;grid-template-rows:auto 1fr auto;height:100vh;max-width:1500px;margin:0 auto}
-header{display:flex;align-items:center;gap:16px;padding:16px 24px 8px}
-header .name{font-size:22px;font-weight:700;letter-spacing:.2px}
-header .tag{color:var(--dim);font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.btn{background:transparent;border:1.5px solid var(--line);color:var(--chalk);border-radius:999px;padding:8px 14px;font:600 13px var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-.btn:hover{border-color:var(--chalk)}
-.btn.primary{background:var(--yellow);color:#1c2624;border-color:var(--yellow)}
-.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;padding:8px 24px;min-height:0}
-.map{position:relative;border:1.5px solid var(--line);border-radius:18px;background:rgba(0,0,0,.12);min-height:0;overflow:hidden}
-.map svg{width:100%;height:100%;display:block}
-.map .legend{position:absolute;left:14px;bottom:10px;font-size:11px;color:var(--dim);display:flex;gap:12px;flex-wrap:wrap}
-.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.panel{display:flex;flex-direction:column;min-height:0;overflow:auto;padding-right:6px}
-.kicker{font:600 12px var(--mono);color:var(--yellow);letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
-h1{font-size:28px;line-height:1.15;margin:6px 0 12px}
-.narr{font-size:17px;line-height:1.6;color:#d9d5c9;margin:0 0 16px}
-.narr span{transition:color .15s,background .15s;border-radius:3px}
-.narr span.said{color:var(--chalk)}
-.narr span.now{background:rgba(243,211,107,.25);color:#fff}
-.card{background:var(--code);border:1px solid #2b3936;border-radius:12px;margin:0 0 14px;overflow:hidden}
-.card .hd{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid #26332f;font:12px var(--mono);color:var(--dim)}
-.card .hd a{color:var(--blue);text-decoration:none}
-.card .hd a:hover{text-decoration:underline}
-.card pre{margin:0;padding:10px 0;font:12.5px/1.55 var(--mono);overflow:auto;max-height:340px}
-.card pre .ln{display:block;padding:0 12px 0 0;white-space:pre}
-.card pre .ln:before{content:attr(data-n);display:inline-block;width:42px;padding-right:12px;text-align:right;color:#4d5e59;user-select:none}
-.card pre .ln.hit{background:rgba(243,211,107,.10);box-shadow:inset 3px 0 0 var(--yellow)}
-.card .note{padding:8px 12px;border-top:1px solid #26332f;font-size:13px;color:#cfd8d2}
-.tk-k{color:var(--pink)}.tk-s{color:var(--green)}.tk-c{color:#6f817b;font-style:italic}.tk-n{color:var(--orange)}.tk-f{color:var(--blue)}
-.start{display:grid;gap:10px;margin-top:4px}
-.start a,.start div.item{display:block;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;color:var(--chalk);text-decoration:none}
-.start a:hover{border-color:var(--yellow)}
-.start b{display:block;margin-bottom:2px}.start small{color:var(--dim);font:12px var(--mono)}
-footer{display:flex;align-items:center;gap:14px;padding:10px 24px 16px}
-.dots{display:flex;gap:6px;flex:1;align-items:center}
-.dot{flex:1;height:6px;border-radius:9px;background:#33423e;cursor:pointer;position:relative;overflow:hidden;border:0;padding:0}
-.dot.done{background:#5b6e68}
-.dot .fill{position:absolute;inset:0;width:0;background:var(--yellow)}
-.dot.active{background:#33423e}
-.count{font:12px var(--mono);color:var(--dim);min-width:52px;text-align:right}
-.credit{font-size:12px;color:var(--dim)}.credit a{color:var(--dim)}
-/* map */
-.node rect{fill:#22302d;stroke-width:2.2;transition:opacity .35s,fill .35s}
-.node text{fill:var(--chalk);font:600 14px var(--sans);pointer-events:none}
-.node text.sub{fill:var(--dim);font:11px var(--mono)}
-.node{cursor:pointer;transition:opacity .35s}
-.node.dim{opacity:.28}
-.node.on rect{fill:#2c3d39}
-.node.on .glow{opacity:1}
-.node .glow{opacity:0;transition:opacity .35s}
-.edge path{fill:none;stroke:#55665f;stroke-width:1.8;transition:opacity .35s,stroke .35s}
-.edge text{fill:var(--dim);font:12px var(--mono);transition:opacity .35s}
-.edge.dim{opacity:.18}
-.edge.live path{stroke:var(--yellow);stroke-width:2.6;stroke-dasharray:7 7;animation:march 0.9s linear infinite}
-.edge.live text{fill:var(--yellow)}
-@keyframes march{to{stroke-dashoffset:-14}}
-.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.1s ease forwards}
-@keyframes draw{to{stroke-dashoffset:0}}
-.tip{position:absolute;pointer-events:none;background:#0f1514;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;max-width:260px;opacity:0;transition:opacity .15s}
-.tip code{font:11px var(--mono);color:var(--blue);display:block}
-.fade{animation:fade .45s ease}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (max-width:900px){
-  main{grid-template-columns:1fr;grid-template-rows:280px auto;overflow:auto}
-  .app{height:auto;min-height:100vh}
-  header .tag{display:none}
-  footer{flex-wrap:wrap}
-  .dots{order:-1;flex-basis:100%}
-  .credit{flex:1;text-align:right}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  background:radial-gradient(1100px 700px at 15% -10%,#ffffff 0%,transparent 60%),radial-gradient(900px 600px at 110% 120%,#ebe8f6 0%,transparent 55%),var(--bg)}
+button{font:inherit;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:12px}
+
+/* ---------- title card ---------- */
+#cover,#end{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 24px;
+  background:radial-gradient(900px 600px at 50% 0%,#ffffff 0%,transparent 70%),var(--bg);transition:opacity .5s ease,visibility .5s}
+#cover.gone,#end.gone{opacity:0;visibility:hidden;pointer-events:none}
+.c-icons{display:flex;gap:14px;justify-content:center;margin-bottom:34px;flex-wrap:wrap;max-width:640px}
+.c-icons span{font-family:var(--emoji);font-size:34px;width:68px;height:68px;display:grid;place-items:center;background:var(--surface);border-radius:20px;box-shadow:var(--shadow);animation:bob 5s ease-in-out infinite}
+.c-icons span:nth-child(2n){animation-delay:-1.6s}.c-icons span:nth-child(3n){animation-delay:-3.1s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.eyebrow{font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+#cover h1{font-size:clamp(40px,6vw,84px);line-height:1.02;letter-spacing:-.035em;margin:0 0 18px;font-weight:750;max-width:14ch;overflow-wrap:anywhere}
+.c-tag{font-size:clamp(19px,2vw,26px);line-height:1.4;color:var(--ink2);margin:0 0 44px;max-width:30ch}
+.bigplay{width:104px;height:104px;border-radius:50%;border:0;background:var(--accent);color:#fff;cursor:pointer;display:grid;place-items:center;
+  box-shadow:0 12px 30px var(--glow),0 0 0 0 var(--glow);transition:transform .2s ease,box-shadow .2s ease;animation:pulse 2.6s ease-out infinite}
+.bigplay:hover{transform:scale(1.05)}
+.bigplay svg{width:40px;height:40px;margin-left:6px}
+@keyframes pulse{0%{box-shadow:0 12px 30px var(--glow),0 0 0 0 rgba(53,87,212,.35)}80%,100%{box-shadow:0 12px 30px var(--glow),0 0 0 26px rgba(53,87,212,0)}}
+.c-meta{margin:26px 0 0;color:var(--muted);font-size:16px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.c-meta i{width:4px;height:4px;border-radius:50%;background:var(--faint);display:inline-block}
+.credit{position:absolute;bottom:18px;left:0;right:0;font-size:13px;color:var(--faint)}
+.credit a{color:var(--muted);text-decoration:none}.credit a:hover{text-decoration:underline}
+#end h2{font-size:clamp(32px,4.4vw,60px);letter-spacing:-.03em;margin:0 0 14px}
+#end p{font-size:clamp(18px,1.8vw,24px);color:var(--ink2);max-width:32ch;margin:0 0 36px;line-height:1.4}
+.pill{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:16px 28px;font-size:18px;font-weight:600;cursor:pointer;display:inline-flex;gap:10px;align-items:center;box-shadow:0 10px 24px var(--glow)}
+.pill svg{width:20px;height:20px}
+
+/* ---------- stage ---------- */
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;max-width:1360px;margin:0 auto;padding:22px 44px 18px}
+.top{display:flex;align-items:center;gap:16px;min-height:30px}
+.brand{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;white-space:nowrap;overflow:hidden}
+.brand b{font-size:17px;letter-spacing:-.01em}
+.brand span{color:var(--muted);font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.counter{font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;background:var(--surface);border-radius:999px;padding:6px 12px;box-shadow:var(--shadow)}
+.heading{text-align:center;margin:clamp(10px,3vh,34px) 0 6px}
+.kicker{font-size:13px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+#title{font-size:clamp(28px,min(3.4vw,5.4vh),54px);line-height:1.1;letter-spacing:-.028em;font-weight:720;margin:0 auto;max-width:22ch}
+#visual{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:10px 0}
+#mapbox{position:relative;flex:1;min-height:0;width:100%}
+#map{position:absolute;left:0;top:0;transform-origin:0 0}
+#wires{position:absolute;left:0;top:0;overflow:visible}
+.wire{fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.wire.hot{stroke:var(--accent);stroke-width:4.5}
+.wlabel{position:absolute;transform:translate(-50%,-50%);font-size:19px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);padding:5px 12px;border-radius:999px;white-space:nowrap}
+.tile{position:absolute;display:flex;flex-direction:column;align-items:center;gap:14px;transform:translate(-50%,0);opacity:var(--vis,1);filter:saturate(calc(.25 + var(--vis,1) * .75))}
+.card{width:128px;height:128px;border-radius:34px;background:var(--surface);display:grid;place-items:center;
+  box-shadow:0 0 0 calc(var(--lit,0) * 4px) var(--accent),0 1px 2px rgba(22,23,27,.06),0 calc(8px + var(--lit,0) * 10px) calc(24px + var(--lit,0) * 20px) rgba(53,87,212,calc(.06 + var(--lit,0) * .2));
+  transform:scale(calc(.94 + var(--vis,1) * .06 + var(--lit,0) * .06))}
+.tile.external .card{border-radius:50%;background:#fbfaf7;border:2px dashed var(--line)}
+.card .ic{font-family:var(--emoji);font-size:60px;line-height:1}
+.tile .lb{font-size:23px;font-weight:650;letter-spacing:-.01em;text-align:center;line-height:1.15;max-width:200px;color:var(--ink)}
+.dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 6px rgba(53,87,212,.18),0 0 24px 6px var(--glow);opacity:0;pointer-events:none}
+
+#callout,#relies,#recap{display:none}
+#callout{align-items:center;gap:18px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow);padding:14px 24px 14px 16px;max-width:760px;min-height:80px}
+#callout .ic{font-family:var(--emoji);font-size:34px;width:56px;height:56px;border-radius:16px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+#callout b{display:block;font-size:19px;color:var(--accent-ink);margin-bottom:3px}
+#callout span{font-size:19px;line-height:1.35;color:var(--ink2)}
+#relies{gap:16px;justify-content:center;flex-wrap:wrap;max-width:1100px}
+.rcard{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:16px 20px 16px 16px;width:340px;border:1.5px solid #ece8dd}
+.rcard .ic{font-family:var(--emoji);font-size:30px;width:52px;height:52px;border-radius:15px;background:#fff6e5;display:grid;place-items:center;flex:none}
+.rcard b{display:block;font-size:18px;margin:2px 0 4px}
+.rcard span{font-size:16px;line-height:1.35;color:var(--ink2)}
+#recap{flex:1;flex-direction:column;align-items:center;justify-content:center;gap:30px;text-align:center}
+#recap q{display:block;font-size:clamp(30px,min(4vw,6vh),60px);line-height:1.16;letter-spacing:-.03em;font-weight:700;max-width:20ch;quotes:"\201C" "\201D"}
+#recap q:before{content:open-quote;color:var(--accent)}#recap q:after{content:close-quote;color:var(--accent)}
+.chips{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.chip{display:flex;align-items:center;gap:9px;background:var(--surface);border-radius:999px;box-shadow:var(--shadow);padding:8px 16px 8px 10px;font-weight:600;font-size:17px}
+.chip i{font-style:normal;font-family:var(--emoji);font-size:22px}
+body.recap .heading{display:none}
+
+/* ---------- captions ---------- */
+#caption{align-self:center;width:100%;max-width:1080px;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);padding:20px 34px;margin-top:6px;
+  min-height:calc(2 * 1.42em + 40px);display:flex;align-items:center;justify-content:center;font-size:clamp(24px,min(2.15vw,3.7vh),42px)}
+#caption p{margin:0;line-height:1.42;text-align:center;font-weight:520;letter-spacing:-.005em}
+#caption .w{color:var(--faint)}
+#caption .w.said{color:var(--ink)}
+#caption .w.now{color:var(--accent);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+
+/* ---------- controls ---------- */
+#controls{display:flex;align-items:center;gap:10px;margin-top:16px}
+.ib{width:46px;height:46px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--ink2);flex:none;transition:background .15s}
+.ib:hover{background:rgba(22,23,27,.06)}
+.ib svg{width:24px;height:24px}
+.ib.main{width:54px;height:54px;background:var(--ink);color:#fff}
+.ib.main:hover{background:#000}
+.ib.main svg{width:24px;height:24px}
+#bar{flex:1;display:flex;gap:6px;align-items:center;margin:0 10px;min-width:0}
+.seg{flex:1;height:22px;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;min-width:6px}
+.seg i{display:block;width:100%;height:6px;border-radius:9px;background:#dedcd5;overflow:hidden;position:relative}
+.seg b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);border-radius:9px}
+.seg:hover i{background:#cfccc4}
+#clock{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:86px;text-align:right}
+#hint{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:5;white-space:nowrap}
+#hint.on{opacity:.92}
+
+/* ---------- phone / vertical ---------- */
+body.v #stage{padding:16px 18px 12px}
+body.v .brand span{display:none}
+body.v .heading{margin:16px 0 4px}
+body.v .kicker{font-size:12px;margin-bottom:8px}
+body.v #title{font-size:clamp(26px,7vw,64px);max-width:16ch}
+body.v #visual{gap:10px}
+body.v #callout{padding:12px 16px 12px 12px;gap:14px;width:100%}
+body.v #callout .ic{width:46px;height:46px;font-size:28px}
+body.v #callout b,body.v #callout span{font-size:17px}
+body.v #relies{gap:10px;width:100%;flex-direction:column;flex-wrap:nowrap}
+body.v .rcard{width:100%;padding:12px 14px 12px 12px}
+body.v .rcard .ic{width:44px;height:44px;font-size:26px}
+body.v .rcard b{font-size:17px;margin-bottom:2px}
+body.v .rcard span{font-size:15px}
+body.v #caption{padding:16px 20px;border-radius:20px;font-size:clamp(24px,6.2vw,56px);min-height:calc(4 * 1.38em + 32px)}
+body.v #caption p{line-height:1.38}
+body.v #controls{margin-top:10px;gap:2px}
+body.v #bar{position:absolute;left:18px;right:18px;margin:0;transform:translateY(-36px)}
+body.v #controls{position:relative;justify-content:space-between;padding-top:22px}
+body.v #clock{min-width:0}
+body.v .tile .lb{font-size:31px;max-width:186px}
+body.v .tile{gap:12px}
+body.v .wlabel{display:none}
+body.v .c-icons span{width:56px;height:56px;font-size:28px;border-radius:17px}
+body.v #hint{bottom:110px}
+
+/* ---------- recording (video export) ---------- */
+body.record #controls,body.record #cover,body.record #end,body.record #hint{display:none!important}
+body.record #stage{padding-bottom:34px}
+body.record.v #stage{padding:56px 48px 80px}
+body.record.v #caption{min-height:calc(4 * 1.38em + 32px)}
+
+@media (prefers-reduced-motion: reduce){
+  .c-icons span,.bigplay{animation:none}
+  #cover,#end{transition:none}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* ?record: clean frame for video export */
-.rec #mute,.rec #play,.rec #prev,.rec #next,.rec .count{display:none}
-.rec .credit{font-size:14px;color:var(--chalk)}
-.rec .panel{overflow:hidden}
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <div class="name" id="name"></div>
-    <div class="tag" id="tag"></div>
-    <button class="btn" id="mute" title="Toggle narration voice (m)">🔊 Voice</button>
-    <button class="btn primary" id="play" title="Play / pause (space)">▶ Play tour</button>
-  </header>
-  <main>
-    <div class="map" id="map">
-      <svg id="svg" role="img" aria-label="Architecture map"></svg>
-      <div class="legend" id="legend"></div>
-      <div class="tip" id="tip"></div>
-    </div>
-    <section class="panel" id="panel" aria-live="polite"></section>
-  </main>
-  <footer>
-    <button class="btn" id="prev" aria-label="Previous scene">←</button>
-    <div class="dots" id="dots"></div>
-    <div class="count" id="count"></div>
-    <button class="btn" id="next" aria-label="Next scene">→</button>
-    <div class="credit">made with <a href="https://github.com/subash017/explain-repo" target="_blank" rel="noopener">explain-repo</a></div>
-  </footer>
-</div>
-<script type="application/json" id="data">{"repo":{"name":"micrograd","url":"https://github.com/karpathy/micrograd","ref":"7bc720e951fe422b8f8814aa5aa1b64121d26b4c","tagline":"A tiny scalar-valued autograd engine and a neural net library on top of it.","language":"Python"},"components":[{"id":"demo","label":"Training demo","kind":"entry","files":["demo.ipynb"],"blurb":"Trains a small MLP on the two-moons dataset"},{"id":"nn","label":"Neural net","kind":"core","files":["micrograd/nn.py"],"blurb":"Neuron, Layer and MLP, built from Values"},{"id":"value","label":"Value + ops","kind":"core","files":["micrograd/engine.py"],"blurb":"A scalar that remembers how it was made"},{"id":"backprop","label":"Backprop","kind":"core","files":["micrograd/engine.py"],"blurb":"Topological sort, then the chain rule in reverse"},{"id":"tests","label":"Tests","kind":"io","files":["test/test_engine.py"],"blurb":"Checks every gradient against PyTorch"},{"id":"torch","label":"PyTorch","kind":"external","files":[],"blurb":"Used only in tests as the reference answer"}],"edges":[{"id":"e_build","from":"demo","to":"nn","label":"MLP(2, [16,16,1])"},{"id":"e_values","from":"nn","to":"value","label":"w, b, activations"},{"id":"e_graph","from":"value","to":"backprop","label":"_prev, _backward"},{"id":"e_grads","from":"backprop","to":"demo","label":"p.grad"},{"id":"e_test","from":"tests","to":"value","label":"same expression"},{"id":"e_torch","from":"tests","to":"torch","label":"compare"}],"scenes":[{"id":"overview","title":"Backprop in about 150 lines","narration":"micrograd is the smallest honest version of what PyTorch does. Engine dot py defines a Value, a single number that remembers how it was computed, and can run backpropagation through that history. Nn dot py builds neurons, layers and a multi layer perceptron out of Values. The demo notebook trains one, and the tests check every gradient against PyTorch. We will follow one training step from forward to update.","focus":[],"flow":[],"code":[]},{"id":"value","title":"A number with a memory","narration":"Everything starts with the Value class. It holds data, the actual number, and grad, the derivative of the final output with respect to this number, which starts at zero. It also keeps the set of Values it was made from, a label for the operation, and a backward function that does nothing until an operation fills it in. That memory is the whole computation graph.","focus":["value"],"flow":[],"code":[{"file":"micrograd/engine.py","lines":[2,11],"anchor":"class Value:","note":"_prev and _backward are the graph: parents, and how to push gradient into them.","src":["class Value:","    \"\"\" stores a single scalar value and its gradient \"\"\"","","    def __init__(self, data, _children=(), _op=''):","        self.data = data","        self.grad = 0","        # internal variables used for autograd graph construction","        self._backward = lambda: None","        self._prev = set(_children)","        self._op = _op # the op that produced this node, for graphviz / debugging / etc"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/engine.py#L2-L11"}]},{"id":"ops","title":"Every operation writes its own derivative","narration":"When you add or multiply two Values, the result is a new Value that lists both inputs as children. Right next to the forward math, the operation defines a tiny backward function with its local derivative. For addition, the gradient simply flows through to both inputs. For multiplication, each input receives the other input's value times the output gradient. Notice the plus equals: gradients accumulate when a value is used twice.","focus":["value"],"flow":[],"code":[{"file":"micrograd/engine.py","lines":[13,22],"anchor":"def __add__(self, other):","src":["def __add__(self, other):","    other = other if isinstance(other, Value) else Value(other)","    out = Value(self.data + other.data, (self, other), '+')","","    def _backward():","        self.grad += out.grad","        other.grad += out.grad","    out._backward = _backward","","    return out"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/engine.py#L13-L22"},{"file":"micrograd/engine.py","lines":[24,33],"anchor":"self.grad += other.data * out.grad","note":"The chain rule, one operation at a time.","src":["def __mul__(self, other):","    other = other if isinstance(other, Value) else Value(other)","    out = Value(self.data * other.data, (self, other), '*')","","    def _backward():","        self.grad += other.data * out.grad","        other.grad += self.data * out.grad","    out._backward = _backward","","    return out"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/engine.py#L24-L33"}]},{"id":"neuron","title":"A neuron is just Values multiplied","narration":"Nn dot py never touches derivatives. A neuron holds a list of random weights and a bias, each one a Value. Calling it multiplies inputs by weights, sums them starting from the bias, and applies ReLU unless it is the output layer. Because every step uses Value operations, the neuron quietly builds a computation graph as it runs.","focus":["nn","value"],"flow":["e_values"],"code":[{"file":"micrograd/nn.py","lines":[13,25],"anchor":"act = sum((wi*xi for wi,xi in zip(self.w, x)), self.b)","note":"sum() starts from self.b, so the bias is added for free.","src":["class Neuron(Module):","","    def __init__(self, nin, nonlin=True):","        self.w = [Value(random.uniform(-1,1)) for _ in range(nin)]","        self.b = Value(0)","        self.nonlin = nonlin","","    def __call__(self, x):","        act = sum((wi*xi for wi,xi in zip(self.w, x)), self.b)","        return act.relu() if self.nonlin else act","","    def parameters(self):","        return self.w + [self.b]"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/nn.py#L13-L25"}]},{"id":"mlp","title":"Layers stack into an MLP","narration":"A layer is a list of neurons that all see the same inputs. An MLP chains layers so each one's output feeds the next. The demo builds MLP of two, sixteen, sixteen, one: two inputs, two hidden layers of sixteen, and a single score. Look at the nonlin argument: every layer uses ReLU except the last, so the final score can be any number.","focus":["demo","nn"],"flow":["e_build"],"code":[{"file":"micrograd/nn.py","lines":[45,57],"anchor":"nonlin=i!=len(nouts)-1","note":"parameters() flattens every weight and bias so the optimizer can loop over them.","src":["class MLP(Module):","","    def __init__(self, nin, nouts):","        sz = [nin] + nouts","        self.layers = [Layer(sz[i], sz[i+1], nonlin=i!=len(nouts)-1) for i in range(len(nouts))]","","    def __call__(self, x):","        for layer in self.layers:","            x = layer(x)","        return x","","    def parameters(self):","        return [p for layer in self.layers for p in layer.parameters()]"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/nn.py#L45-L57"}]},{"id":"backward","title":"Backward: sort, then reverse","narration":"Calling backward on the loss does two things. First it walks the graph depth first to build a topological order, so every node appears after everything it depends on. Then it sets the loss gradient to one and visits nodes in reverse, calling each stored backward function. By the time it finishes, every weight in the network knows how it affected the loss.","focus":["value","backprop"],"flow":["e_graph"],"code":[{"file":"micrograd/engine.py","lines":[54,70],"anchor":"for v in reversed(topo):","note":"Same algorithm as PyTorch's autograd, minus tensors and GPUs.","src":["def backward(self):","","    # topological order all of the children in the graph","    topo = []","    visited = set()","    def build_topo(v):","        if v not in visited:","            visited.add(v)","            for child in v._prev:","                build_topo(child)","            topo.append(v)","    build_topo(self)","","    # go one variable at a time and apply the chain rule to get its gradient","    self.grad = 1","    for v in reversed(topo):","        v._backward()"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/engine.py#L54-L70"}]},{"id":"step","title":"One training step","narration":"The demo's loop is the classic recipe. Run the model on the dataset to get a loss. Reset every gradient to zero, because they accumulate. Call backward. Then nudge each parameter's data against its gradient, with a learning rate that decays over a hundred steps. That is stochastic gradient descent, written in four lines of plain Python, and it gets the moons dataset to full accuracy.","focus":["backprop","demo","nn"],"flow":["e_grads"],"code":[{"file":"micrograd/nn.py","lines":[4,11],"anchor":"p.grad = 0","note":"zero_grad is needed because _backward uses +=. Forget it and gradients pile up across steps.","src":["class Module:","","    def zero_grad(self):","        for p in self.parameters():","            p.grad = 0","","    def parameters(self):","        return []"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/nn.py#L4-L11"}]},{"id":"tests","title":"Trust, but verify against PyTorch","narration":"How do you know the gradients are right? The tests write the same messy expression twice, once with micrograd Values and once with PyTorch tensors, then run backward on both. They assert the forward results match and the gradients match. PyTorch is only needed here, as the reference answer. The engine itself has no dependencies at all.","focus":["tests","value","torch"],"flow":["e_test","e_torch"],"code":[{"file":"test/test_engine.py","lines":[4,26],"anchor":"assert xmg.grad == xpt.grad.item()","src":["def test_sanity_check():","","    x = Value(-4.0)","    z = 2 * x + 2 + x","    q = z.relu() + z * x","    h = (z * z).relu()","    y = h + q + q * x","    y.backward()","    xmg, ymg = x, y","","    x = torch.Tensor([-4.0]).double()","    x.requires_grad = True","    z = 2 * x + 2 + x","    q = z.relu() + z * x","    h = (z * z).relu()","    y = h + q + q * x","    y.backward()","    xpt, ypt = x, y","","    # forward pass went well","    assert ymg.data == ypt.data.item()","    # backward pass went well","    assert xmg.grad == xpt.grad.item()"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/test/test_engine.py#L4-L26"}]},{"id":"start","title":"Where to start","narration":"Read engine dot py top to bottom first. It is under a hundred lines. Then try a classic exercise: add a new operation such as tanh or exp. Write the forward value, define its backward with the local derivative, and add a test that compares it with PyTorch. ReLU is the perfect template. If that works, you understand backpropagation for real.","focus":["value","tests"],"flow":[],"code":[{"file":"micrograd/engine.py","lines":[45,52],"anchor":"def relu(self):","note":"Copy this shape: forward value, then a _backward with the local derivative.","src":["def relu(self):","    out = Value(0 if self.data \u003c 0 else self.data, (self,), 'ReLU')","","    def _backward():","        self.grad += (out.data > 0) * out.grad","    out._backward = _backward","","    return out"],"href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/engine.py#L45-L52"}]}],"startHere":[{"title":"Add tanh or exp","file":"micrograd/engine.py","why":"Copy relu: forward value, local derivative in _backward.","href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/micrograd/engine.py"},{"title":"Test it against PyTorch","file":"test/test_engine.py","why":"Same expression twice, assert data and grad match.","href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/test/test_engine.py"},{"title":"Train something new","file":"demo.ipynb","why":"Swap the moons dataset for your own 2D points.","href":"https://github.com/karpathy/micrograd/blob/7bc720e951fe422b8f8814aa5aa1b64121d26b4c/demo.ipynb"}],"layout":{"ranks":[["demo","tests"],["nn","torch"],["value"],["backprop"]],"order":{"demo":0,"tests":1,"nn":0,"torch":1,"value":0,"backprop":0}},"generated":"2026-12-05"}</script>
+<noscript><p style="padding:24px;font-size:20px">This tour needs JavaScript turned on.</p></noscript>
+
+<section id="cover" aria-labelledby="c-name">
+  <div class="c-icons" id="c-icons" aria-hidden="true"></div>
+  <p class="eyebrow">A short guided tour</p>
+  <h1 id="c-name"></h1>
+  <p class="c-tag" id="c-tag"></p>
+  <button class="bigplay" id="bigplay" aria-label="Play the tour">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+  </button>
+  <p class="c-meta" id="c-meta"></p>
+  <div class="credit">made with <a href="https://github.com/subash017/explain-repo" target="_blank" rel="noopener">explain-repo</a></div>
+</section>
+
+<section id="end" class="gone" aria-live="polite">
+  <p class="eyebrow">That's the tour</p>
+  <h2 id="e-name"></h2>
+  <p id="e-tag"></p>
+  <button class="pill" id="replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Watch again</button>
+</section>
+
+<main id="stage" aria-label="Tour">
+  <div class="top">
+    <div class="brand"><b id="s-name"></b><span id="s-tag"></span></div>
+    <div class="counter" id="counter" aria-live="polite"></div>
+  </div>
+  <div class="heading">
+    <p class="kicker" id="kicker"></p>
+    <h2 id="title"></h2>
+  </div>
+  <div id="visual">
+    <div id="mapbox"><div id="map"><svg id="wires" aria-hidden="true"></svg></div></div>
+    <div id="callout" aria-live="polite"><div class="ic" id="co-ic"></div><div><b id="co-lb"></b><span id="co-tx"></span></div></div>
+    <div id="relies"></div>
+    <div id="recap"><q id="rc-q"></q><div class="chips" id="rc-chips"></div></div>
+  </div>
+  <div id="caption"><p id="cap"></p></div>
+  <div id="controls">
+    <button class="ib" id="prev" aria-label="Previous scene (left arrow)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="ib main" id="pp" aria-label="Play (space)"></button>
+    <button class="ib" id="next" aria-label="Next scene (right arrow)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div id="bar" role="group" aria-label="Scenes"></div>
+    <span id="clock"></span>
+    <button class="ib" id="mute" aria-label="Mute (m)"></button>
+  </div>
+</main>
+<div id="hint" role="status"></div>
+<p class="sr" id="full" aria-live="off"></p>
+
+<script>
+// Timeline: when each scene starts and how long it lasts, from the voice data.
+// Pure and import-free on purpose: render.mjs inlines this file into the tour page (it strips the
+// `export ` keywords), so the page, render and export all share one source of truth.
+
+// Words per second used when a scene has no (fresh) voice. Matches the 2.3 wps in the story limits.
+const WORDS_PER_SECOND = 2.3;
+
+// Spread a narration's words over a duration, weighted by letter count. Used by voice.mjs for
+// voice.json and by the page when a scene has no recorded voice.
+function wordTimings(text, durationSec) {
+  const ws = String(text).trim().split(/\s+/).filter(Boolean);
+  if (!ws.length) return [];
+  const weight = ws.map((w) => (w.match(/\p{L}/gu) || []).length + 2);
+  const total = weight.reduce((a, b) => a + b, 0);
+  const first = 0.15;
+  const span = Math.max(0, durationSec - 0.2 - first); // last word starts no later than duration - 0.2
+  let acc = 0;
+  return ws.map((w, i) => {
+    const t = first + (acc / total) * span;
+    acc += weight[i];
+    return { w, t: Math.round(t * 1000) / 1000 };
+  });
+}
+
+function wordCount(text) {
+  return String(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
+// Same value as voice.mjs narrationHash (sha256 of "voice\ntext", first 16 hex chars), written
+// without node:crypto so this file has no imports.
+function hashNarration(voiceId, text) {
+  const bytes = new TextEncoder().encode(`${voiceId}\n${text}`);
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const len = bytes.length;
+  const padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+  padded.set(bytes);
+  padded[len] = 0x80;
+  const bits = len * 8;
+  const dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 8, Math.floor(bits / 0x100000000));
+  dv.setUint32(padded.length - 4, bits >>> 0);
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
+  }
+  return H.map((v) => v.toString(16).padStart(8, '0')).join('').slice(0, 16);
+}
+
+// Is this scene's recorded voice still for the narration as written now?
+function voiceIsFresh(scene, voice) {
+  const v = voice && voice.scenes && voice.scenes[scene.id];
+  return !!(v && Number.isFinite(v.duration) && v.duration > 0 && v.hash === hashNarration(voice.voice, scene.narration));
+}
+
+// [{ id, start, duration, audio }] — duration is the voiced length when the voice is fresh,
+// otherwise words / 2.3; each scene starts after the previous one plus `pause` seconds.
+function timeline(scenes, voice, pause = 0.8) {
+  let at = 0;
+  return scenes.map((s) => {
+    const audio = voiceIsFresh(s, voice);
+    const duration = audio ? voice.scenes[s.id].duration : Math.round((wordCount(s.narration) / WORDS_PER_SECOND) * 1000) / 1000;
+    const item = { id: s.id, start: Math.round(at * 1000) / 1000, duration, audio };
+    at += duration + pause;
+    return item;
+  });
+}
+
+// Total length in seconds: the end of the last scene (pauses between scenes included).
+function timelineLength(tl) {
+  if (!tl.length) return 0;
+  const last = tl[tl.length - 1];
+  return Math.round((last.start + last.duration) * 1000) / 1000;
+}
+
+</script>
+<script type="application/json" id="data">{"repo":{"name":"micrograd","tagline":"A tiny, readable version of how a computer learns from its mistakes."},"components":[{"id":"lesson","label":"Demo lesson","icon":"📓","plain":"A worked example that teaches the network to sort dots.","kind":"core"},{"id":"network","label":"Network builder","icon":"🕸️","plain":"Stacks simple units into a tiny brain with adjustable dials.","kind":"core"},{"id":"tracer","label":"Blame tracer","icon":"🔍","plain":"Walks back through every step to see which dials mattered.","kind":"core"},{"id":"numbers","label":"Smart numbers","icon":"🔢","plain":"Numbers that remember how they were made.","kind":"core"}],"edges":[{"id":"e_builds","from":"lesson","to":"network","label":"builds"},{"id":"e_madeof","from":"network","to":"numbers","label":"made of"},{"id":"e_asks","from":"lesson","to":"tracer","label":"asks"},{"id":"e_walks","from":"tracer","to":"numbers","label":"walks back"}],"relies_on":[{"icon":"🏠","label":"Nothing outside","plain":"The core needs only the Python language: no internet, no accounts."},{"icon":"🧪","label":"PyTorch checks","plain":"Its self-checks compare answers with PyTorch, a well-known AI toolkit."},{"icon":"🌙","label":"Demo helpers","plain":"The demo borrows popular add-ons to make sample dots and draw charts."}],"scenes":[{"id":"s1","kind":"what","title":"What micro grad is","narration":"micro grad shows, in about a hundred and fifty lines, how a computer learns from its mistakes. It is the core trick of modern AI, shrunk until a person can read every line. Its author calls it useful for teaching.","focus":[],"flow":[]},{"id":"s2","kind":"parts","title":"Four parts","narration":"Four parts. Smart numbers remember how each one was made. The blame tracer walks back through those steps to see which numbers mattered. The network builder stacks simple units into a tiny brain. A demo lesson puts it all to work.","focus":["numbers","tracer","network","lesson"],"flow":["e_madeof","e_walks"]},{"id":"s3","kind":"example","title":"The demo: sort the dots","narration":"Here is the demo that ships with it. A hundred dots are scattered in two curved shapes, like two crescent moons. The lesson builds a small brain with about three hundred dials and asks it which moon each dot belongs to.","focus":["lesson","network"],"flow":["e_builds"]},{"id":"s4","kind":"example","title":"Finding the blame","narration":"At first it is guessing, and gets only half right. The lesson scores how wrong it was. Then the blame tracer walks backwards through every little sum and works out which dials pushed the score the wrong way, and by how much.","focus":["lesson","tracer","numbers"],"flow":["e_asks","e_walks"]},{"id":"s5","kind":"example","title":"Nudge and repeat","narration":"Each dial is nudged a little in the better direction, and the whole loop runs again, a hundred times. By the last round the brain puts every dot with the right moon.","focus":["lesson","network"],"flow":["e_builds"]},{"id":"s6","kind":"relies_on","title":"What it relies on","narration":"It relies on almost nothing. The core runs on the Python language alone: no internet, no accounts, nothing to pay for. Its self checks compare answers with PyTorch, a well known AI toolkit, and the demo borrows popular add-ons for dots and charts.","focus":[],"flow":[]},{"id":"s7","kind":"recap","title":"In one sentence","narration":"In one sentence: micro grad makes a guess, measures how wrong it was, traces the blame back to every dial, and nudges them, over and over. Its author later used the same idea to build a small text writer like GPT.","focus":[],"flow":[]}],"layout":{"ranks":[["lesson"],["network","tracer"],["numbers"]],"order":{"lesson":0,"network":0,"tracer":1,"numbers":0}},"timeline":[{"id":"s1","start":0,"duration":17.391,"audio":false},{"id":"s2","start":18.191,"duration":17.826,"audio":false},{"id":"s3","start":36.817,"duration":17.826,"audio":false},{"id":"s4","start":55.443,"duration":18.261,"audio":false},{"id":"s5","start":74.504,"duration":13.913,"audio":false},{"id":"s6","start":89.217,"duration":18.696,"audio":false},{"id":"s7","start":108.713,"duration":17.826,"audio":false}],"audio":{},"words":{}}</script>
 <script>
 (() => {
+'use strict';
 const D = JSON.parse(document.getElementById('data').textContent);
+const Q = new URLSearchParams(location.search);
+const RECORD = Q.has('record');
+const FORCE_V = Q.get('layout') === 'vertical';
+const PAUSE = 0.8;
+const REDUCE = !RECORD && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TL = D.timeline;
+const N = D.scenes.length;
+const TOTAL = N ? TL[N - 1].start + TL[N - 1].duration : 0;
+const DIM = 0.3;
+const KIND = { what: 'What it is', parts: 'The parts', example: 'Follow one example', relies_on: 'What it relies on', recap: 'In one sentence' };
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const KIND = { entry:'--yellow', core:'--pink', data:'--green', io:'--blue', config:'--violet', external:'--orange' };
-const color = (k) => getComputedStyle(document.documentElement).getPropertyValue(KIND[k] || '--blue').trim();
-const params = new URLSearchParams(location.search);
-const SPEED = Math.min(4, Math.max(0.5, parseFloat(params.get('speed')) || 1));
-if (params.has('record')) document.documentElement.classList.add('rec');
+const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, t) => a + (b - a) * t;
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+  muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+};
+if (RECORD) document.body.classList.add('record');
 
-$('name').textContent = D.repo.name;
-$('tag').textContent = D.repo.tagline;
-
-// ---------- map ----------
-const NS = 'http://www.w3.org/2000/svg', W = 176, H = 62;
-const svg = $('svg');
-const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent && parent.appendChild(n); return n; };
-let edgeEls = {}, nodeEls = {}, gPackets, orient = null;
-const rankOf = {}; D.layout.ranks.forEach((ids, r) => ids.forEach((id) => (rankOf[id] = r)));
-
-function buildMap() {
-  const box = $('map').getBoundingClientRect();
-  const want = box.width / Math.max(1, box.height) >= 1.25 ? 'LR' : 'TB';
-  if (want === orient) return false;
-  orient = want; svg.innerHTML = ''; edgeEls = {}; nodeEls = {};
-  const R = D.layout.ranks, maxN = Math.max(...R.map((r) => r.length));
-  const GAP_MAIN = orient === 'LR' ? 96 : 78, GAP_CROSS = orient === 'LR' ? 40 : 34;
-  const pos = {};
-  R.forEach((ids, r) => ids.forEach((id) => {
-    const i = D.layout.order[id], shift = (maxN - ids.length) / 2;
-    if (orient === 'LR') pos[id] = { x: r * (W + GAP_MAIN), y: (i + shift) * (H + GAP_CROSS) };
-    else pos[id] = { x: (i + shift) * (W + GAP_CROSS), y: r * (H + GAP_MAIN) };
-  }));
-  const spanW = orient === 'LR' ? R.length * W + (R.length - 1) * GAP_MAIN : maxN * W + (maxN - 1) * GAP_CROSS;
-  const spanH = orient === 'LR' ? maxN * H + (maxN - 1) * GAP_CROSS : R.length * H + (R.length - 1) * GAP_MAIN;
-  const PAD = 56;
-  svg.setAttribute('viewBox', `${-PAD} ${-PAD} ${spanW + PAD * 2} ${spanH + PAD * 2}`);
-
-  const defs = el('defs', {}, svg);
-  const f = el('filter', { id: 'chalk', filterUnits: 'userSpaceOnUse', x: -PAD * 3, y: -PAD * 3, width: spanW + PAD * 6, height: spanH + PAD * 6 }, defs);
-  el('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.9', numOctaves: '2', seed: '3', result: 'n' }, f);
-  el('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: '2.2' }, f);
-  const glow = el('filter', { id: 'glow', x: '-30%', y: '-30%', width: '160%', height: '160%' }, defs);
-  el('feGaussianBlur', { stdDeviation: '6' }, glow);
-  [['arrow', '#55665f'], ['arrowHot', '#f3d36b']].forEach(([id, fill]) => {
-    const mk = el('marker', { id, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
-    el('path', { d: 'M0,0 L10,5 L0,10 z', fill }, mk);
-  });
-  const gEdges = el('g', {}, svg), gNodes = el('g', {}, svg); gPackets = el('g', {}, svg);
-
-  // does the straight corridor between two nodes pass through another node?
-  const blocked = (a, b, from, to) => D.components.some((c) => {
-    if (c.id === from || c.id === to) return false;
-    const p = pos[c.id], r0 = Math.min(rankOf[from], rankOf[to]), r1 = Math.max(rankOf[from], rankOf[to]);
-    if (!(rankOf[c.id] > r0 && rankOf[c.id] < r1)) return false;
-    if (orient === 'LR') { const lo = Math.min(a.y, b.y) - H * .2, hi = Math.max(a.y, b.y) + H * 1.2; return p.y + H > lo && p.y < hi; }
-    const lo = Math.min(a.x, b.x) - W * .2, hi = Math.max(a.x, b.x) + W * 1.2; return p.x + W > lo && p.x < hi;
-  });
-
-  const backCount = {};
-  D.edges.forEach((e) => {
-    const a = pos[e.from], b = pos[e.to], ra = rankOf[e.from], rb = rankOf[e.to];
-    let d, lx, ly, anchor = 'middle';
-    if (e.from === e.to) {
-      d = `M${a.x + W * .65},${a.y} C${a.x + W * .65},${a.y - 50} ${a.x + W * .35},${a.y - 50} ${a.x + W * .35},${a.y}`; lx = a.x + W / 2; ly = a.y - 44;
-    } else if (rb > ra) { // forward
-      const skip = rb - ra > 1 && blocked(a, b, e.from, e.to);
-      if (orient === 'LR') {
-        const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, mx = (x1 + x2) / 2;
-        if (skip) { const top = Math.min(...D.components.filter((c) => rankOf[c.id] >= ra && rankOf[c.id] <= rb).map((c) => pos[c.id].y)) - 34; d = `M${a.x + W * .75},${a.y} C${a.x + W * .75},${top} ${b.x + W * .25},${top} ${b.x + W * .25},${b.y - 2}`; lx = mx; ly = top - 6; }
-        else { d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 2},${y2}`; lx = mx; ly = (y1 + y2) / 2 - 7; }
-      } else {
-        const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y, my = (y1 + y2) / 2;
-        if (skip) {
-          const right = a.x > b.x;
-          const span = D.components.filter((c) => rankOf[c.id] >= ra && rankOf[c.id] <= rb).map((c) => pos[c.id].x);
-          const side = right ? Math.max(...span) + W + 30 : Math.min(...span) - 30;
-          const ax = right ? a.x + W : a.x, bx = right ? b.x + W + 2 : b.x - 2;
-          d = `M${ax},${a.y + H * .7} C${side},${a.y + H * .7} ${side},${b.y + H * .3} ${bx},${b.y + H * .3}`;
-          lx = side + (right ? 6 : -6); ly = (a.y + b.y + H) / 2; anchor = right ? 'start' : 'end';
-        }
-        else { d = `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2 - 2}`; lx = (x1 + x2) / 2 + 6; ly = my + 4; anchor = 'start'; }
-      }
-    } else if (rb === ra) { // same rank
-      if (orient === 'LR') { const down = b.y > a.y, x = a.x + W / 2, y1 = down ? a.y + H : a.y, y2 = down ? b.y : b.y + H; d = `M${x},${y1} L${x},${y2 + (down ? -2 : 2)}`; lx = x + 8; ly = (y1 + y2) / 2 + 4; anchor = 'start'; }
-      else { const right = b.x > a.x, y = a.y + H / 2, x1 = right ? a.x + W : a.x, x2 = right ? b.x : b.x + W; d = `M${x1},${y} L${x2 + (right ? -2 : 2)},${y}`; lx = (x1 + x2) / 2; ly = y - 7; }
-    } else { // backward: loop around the outside
-      const n = (backCount[orient] = (backCount[orient] || 0) + 1), out = 30 + n * 22;
-      // route outside every node in the ranks this edge spans, not just its endpoints
-      const between = D.components.filter((c) => rankOf[c.id] >= rb && rankOf[c.id] <= ra).map((c) => pos[c.id]);
-      if (orient === 'LR') {
-        // out the bottom, under everything, then in from the left of the target
-        const dip = Math.max(...between.map((p) => p.y)) + H + out, left = Math.min(...between.map((p) => p.x)) - 26 - n * 10;
-        const x1 = a.x + W / 2, yb = b.y + H / 2;
-        d = `M${x1},${a.y + H} C${x1},${dip} ${x1},${dip} ${(x1 + left) / 2},${dip} C${left},${dip} ${left},${yb} ${b.x - 2},${yb}`;
-        lx = (x1 + left) / 2; ly = dip - 8;
-      } else {
-        // out the right side, up past everything, then down into the top of the target
-        const side = Math.max(...between.map((p) => p.x)) + W + out, top = Math.min(...between.map((p) => p.y)) - 24 - n * 8;
-        const y1 = a.y + H / 2, xb = b.x + W * .7;
-        d = `M${a.x + W},${y1} C${side},${y1} ${side},${y1} ${side},${(y1 + top) / 2} C${side},${top} ${xb},${top} ${xb},${b.y - 2}`;
-        lx = side + 6; ly = (y1 + top) / 2; anchor = 'start';
-      }
-    }
-    const g = el('g', { class: 'edge' }, gEdges);
-    const p = el('path', { d, 'marker-end': 'url(#arrow)', filter: 'url(#chalk)' }, g);
-    if (e.label) { const t = el('text', { x: lx, y: ly, 'text-anchor': anchor }, g); t.textContent = e.label; }
-    edgeEls[e.id] = { g, p };
-  });
-  D.components.forEach((c, i) => {
-    const p = pos[c.id];
-    const g = el('g', { class: 'node', transform: `translate(${p.x},${p.y})`, tabindex: '0', role: 'button', 'aria-label': c.label }, gNodes);
-    const col = color(c.kind);
-    el('rect', { class: 'glow', x: -4, y: -4, width: W + 8, height: H + 8, rx: 16, fill: col, filter: 'url(#glow)', style: 'fill-opacity:.35' }, g);
-    const r = el('rect', { width: W, height: H, rx: 13, stroke: col, filter: 'url(#chalk)' }, g);
-    r.style.setProperty('--len', 2 * (W + H)); r.classList.add('draw'); r.style.animationDelay = (i * 0.12) + 's';
-    const t = el('text', { x: 14, y: 27 }, g); t.textContent = c.label;
-    const s = el('text', { x: 14, y: 46, class: 'sub' }, g);
-    const f0 = (c.files && c.files[0]) || c.kind || '';
-    s.textContent = f0.length > 24 ? '…' + f0.slice(-23) : f0;
-    const showTip = () => {
-      const tip = $('tip'), bx = $('map').getBoundingClientRect(), nb = g.getBoundingClientRect();
-      tip.innerHTML = `<b>${esc(c.label)}</b>${c.blurb ? `<div>${esc(c.blurb)}</div>` : ''}${(c.files || []).map((x) => `<code>${esc(x)}</code>`).join('')}`;
-      tip.style.left = Math.max(8, Math.min(nb.left - bx.left, bx.width - 270)) + 'px';
-      tip.style.top = (nb.bottom - bx.top + 6) + 'px'; tip.style.opacity = 1;
-    };
-    g.addEventListener('mouseenter', showTip); g.addEventListener('focus', showTip);
-    g.addEventListener('mouseleave', () => ($('tip').style.opacity = 0)); g.addEventListener('blur', () => ($('tip').style.opacity = 0));
-    g.addEventListener('click', () => { const k = D.scenes.findIndex((s) => (s.focus || []).includes(c.id) && s.focus.length <= 2); if (k >= 0) go(k, playing); });
-    nodeEls[c.id] = g;
-  });
-  // fit the viewBox to everything actually drawn (labels on outside loops included)
-  try { const bb = svg.getBBox(), P = 26; svg.setAttribute('viewBox', `${bb.x - P} ${bb.y - P} ${bb.width + P * 2} ${bb.height + P * 2}`); } catch (_) {}
-  return true;
-}
-buildMap();
-let rsz = 0;
-addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (buildMap()) applyMapState(cur); }, 150); });
-const kinds = [...new Set(D.components.map((c) => c.kind).filter(Boolean))];
-$('legend').innerHTML = kinds.map((k) => `<span><i style="background:${color(k)}"></i>${k}</span>`).join('');
-
-// travelling packets along live edges, one after another
-let packetRAF = 0;
-function animateFlow(ids) {
-  cancelAnimationFrame(packetRAF); gPackets.innerHTML = '';
-  if (!ids.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const dot = el('circle', { r: 6, fill: '#f3d36b', filter: 'url(#glow)' }, gPackets);
-  const core = el('circle', { r: 3.5, fill: '#fff8dc' }, gPackets);
-  const per = 1100; let t0 = performance.now();
-  const step = (now) => {
-    const total = ids.length * per + 500;
-    const t = Math.max(0, now - t0) % total, k = Math.floor(t / per);
-    if (k >= ids.length) { dot.setAttribute('opacity', 0); core.setAttribute('opacity', 0); }
-    else {
-      const p = edgeEls[ids[k]].p, len = p.getTotalLength(), u = (t - k * per) / per;
-      const pt = p.getPointAtLength(len * (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2));
-      [dot, core].forEach((c) => { c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y); c.setAttribute('opacity', 1); });
-    }
-    packetRAF = requestAnimationFrame(step);
-  };
-  packetRAF = requestAnimationFrame(step);
-}
-
-// ---------- code highlighting (small, language-agnostic) ----------
-const KW = new Set('def class return if elif else for while in not and or is None True False import from as with try except finally raise yield lambda pass break continue async await function const let var new this self super export default extends interface type public private protected static void int float bool string fn pub impl struct enum match use mut package func go defer chan nil null undefined true false of switch case throws throw'.split(' '));
-function hl(line) {
-  let out = '', i = 0;
-  const m = (re) => { re.lastIndex = i; const r = re.exec(line); return r && r.index === i ? r[0] : null; };
-  while (i < line.length) {
-    let t;
-    if ((t = m(/(#|\/\/).*/y)) && !/^#[\[!]/.test(t)) { out += `<span class="tk-c">${esc(t)}</span>`; i += t.length; continue; }
-    if ((t = m(/f?(["'`])(?:\\.|(?!\1).)*\1?/y))) { out += `<span class="tk-s">${esc(t)}</span>`; i += t.length; continue; }
-    if ((t = m(/\d[\d_.eE]*/y))) { out += `<span class="tk-n">${esc(t)}</span>`; i += t.length; continue; }
-    if ((t = m(/[A-Za-z_][A-Za-z0-9_]*/y))) {
-      const nextCh = line[i + t.length];
-      out += KW.has(t) ? `<span class="tk-k">${t}</span>` : nextCh === '(' ? `<span class="tk-f">${t}</span>` : t;
-      i += t.length; continue;
-    }
-    out += esc(line[i]); i++;
+// ---------------- words and caption chunks ----------------
+const WORDS = D.scenes.map((s, i) => (D.words[s.id] && D.words[s.id].length ? D.words[s.id] : wordTimings(s.narration, TL[i].duration)));
+function chunksOf(ws, max) {
+  const out = []; let a = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const n = i - a + 1, w = ws[i].w;
+    const hard = /[.!?]["'”’)\]]*$/.test(w);
+    const soft = /[,;:—–]["'”’)]*$/.test(w) && n >= max * 0.55 && ws.length - i > 3;
+    if (hard || soft || n >= max) { out.push([a, i + 1]); a = i + 1; }
   }
+  if (a < ws.length) out.push([a, ws.length]);
   return out;
 }
+let CHUNKS = [];
 
-// ---------- scenes ----------
-let cur = 0, playing = false, muted = params.has('mute'), speechTimer = 0, utter = null, sceneStart = 0, sceneDur = 1;
-const dotsEl = $('dots');
-D.scenes.forEach((s, i) => {
-  const b = document.createElement('button'); b.className = 'dot'; b.title = s.title; b.setAttribute('aria-label', `Scene ${i + 1}: ${s.title}`);
-  b.innerHTML = '<span class="fill"></span>'; b.onclick = () => go(i, playing); dotsEl.appendChild(b);
+// ---------------- static text ----------------
+$('c-name').textContent = D.repo.name; $('c-tag').textContent = D.repo.tagline;
+$('e-name').textContent = D.repo.name; $('e-tag').textContent = D.repo.tagline;
+$('s-name').textContent = D.repo.name; $('s-tag').textContent = D.repo.tagline;
+D.components.slice(0, 8).forEach((c) => $('c-icons').append(make('span', '', c.icon)));
+const voiced = TL.filter((t) => t.audio).length;
+const metaBits = [`About ${Math.max(1, Math.round(TOTAL / 60))} minute${Math.round(TOTAL / 60) > 1 ? 's' : ''}`, `${N} short scenes`, voiced || 'speechSynthesis' in window ? 'Sound on' : 'With captions'];
+metaBits.forEach((b, k) => { if (k) $('c-meta').append(make('i')); $('c-meta').append(make('span', '', b)); });
+$('full').textContent = D.scenes.map((s) => `${s.title}. ${s.narration}`).join(' ');
+$('rc-q').textContent = D.repo.tagline;
+D.components.forEach((c) => { const ch = make('span', 'chip'); ch.append(make('i', '', c.icon), document.createTextNode(c.label)); $('rc-chips').append(ch); });
+const segs = D.scenes.map((s, i) => {
+  const b = make('button', 'seg'); b.setAttribute('aria-label', `Scene ${i + 1}: ${s.title}`);
+  const track = make('i'); const fill = make('b'); track.append(fill); b.append(track);
+  b.addEventListener('click', () => go(i)); $('bar').append(b); return fill;
 });
 
-function applyMapState(i) {
-  const s = D.scenes[i];
-  const focus = new Set(s.focus && s.focus.length ? s.focus : D.components.map((c) => c.id));
-  const flow = s.flow || [];
-  for (const id in nodeEls) { nodeEls[id].classList.toggle('dim', !focus.has(id)); nodeEls[id].classList.toggle('on', focus.has(id) && focus.size < D.components.length); }
-  for (const e of D.edges) {
-    const live = flow.includes(e.id), touches = focus.has(e.from) && focus.has(e.to);
-    const { g, p } = edgeEls[e.id];
-    g.classList.toggle('live', live); g.classList.toggle('dim', !live && !touches);
-    p.setAttribute('marker-end', live ? 'url(#arrowHot)' : 'url(#arrow)');
-  }
-  animateFlow(flow);
-}
-function renderScene(i) {
-  const s = D.scenes[i], last = i === D.scenes.length - 1;
-  const words = s.narration.split(/\s+/).filter(Boolean);
-  let html = `<div class="kicker">${String(i + 1).padStart(2, '0')} / ${String(D.scenes.length).padStart(2, '0')}</div>
-    <h1>${esc(s.title)}</h1>
-    <p class="narr" id="narr">${words.map((w) => `<span>${esc(w)}</span>`).join(' ')}</p>`;
-  (s.code || []).forEach((c) => {
-    const anchorIdx = c.src.findIndex((l) => l.includes(c.anchor.split('\n')[0].trim()));
-    html += `<div class="card"><div class="hd"><span>${esc(c.file)} · ${c.lines[0]}–${c.lines[1]}</span>${c.href ? `<a href="${esc(c.href)}" target="_blank" rel="noopener">open ↗</a>` : ''}</div>
-      <pre>${c.src.map((l, k) => `<span class="ln${k === anchorIdx ? ' hit' : ''}" data-n="${c.lines[0] + k}">${hl(l) || ' '}</span>`).join('')}</pre>
-      ${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}</div>`;
+// ---------------- map ----------------
+const comp = Object.fromEntries(D.components.map((c, k) => [c.id, Object.assign({ k }, c)]));
+const tiles = {};
+D.components.forEach((c) => {
+  const t = make('div', 'tile' + (c.kind === 'external' ? ' external' : ''));
+  const card = make('div', 'card'); card.append(make('span', 'ic', c.icon));
+  t.append(card, make('div', 'lb', c.label)); $('map').append(t); tiles[c.id] = t;
+});
+const SVGNS = 'http://www.w3.org/2000/svg';
+const wires = $('wires');
+wires.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="#c9c6be" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>'
+  + '<marker id="ahh" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="#3557d4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>';
+const wireOf = {};
+D.edges.filter((e) => comp[e.from] && comp[e.to] && e.from !== e.to).forEach((e) => {
+  const base = document.createElementNS(SVGNS, 'path'); base.setAttribute('class', 'wire'); base.setAttribute('marker-end', 'url(#ah)');
+  const hot = document.createElementNS(SVGNS, 'path'); hot.setAttribute('class', 'wire hot'); hot.setAttribute('marker-end', 'url(#ahh)');
+  wires.append(base, hot);
+  const lab = e.label ? make('div', 'wlabel', e.label) : null; if (lab) $('map').append(lab);
+  wireOf[e.id] = { e, base, hot, lab, len: 0 };
+});
+const dot = make('div', 'dot'); $('map').append(dot);
+
+const CARD = 128;
+let TILE_H = 128 + 14 + 56, LABEL_W = 210, GAP = 150;
+let orient = '', mapW = 0, mapH = 0, pos = {}, lastPaint = null;
+function place(o) {
+  const ranks = D.layout.ranks; const p = {};
+  const along = o === 'h' ? CARD + GAP : TILE_H + 56;
+  const across = o === 'h' ? TILE_H + 40 : LABEL_W + 24;
+  const maxPer = Math.max(1, ...ranks.map((r) => r.length));
+  ranks.forEach((ids, r) => {
+    const ordered = ids.slice().sort((a, b) => (D.layout.order[a] || 0) - (D.layout.order[b] || 0));
+    ordered.forEach((id, k) => {
+      const off = (k - (ordered.length - 1) / 2) * across;
+      p[id] = o === 'h' ? { x: r * along, y: off } : { x: off, y: r * along };
+    });
   });
-  if (last && D.startHere.length) {
-    html += `<div class="kicker" style="margin-top:6px">Start here</div><div class="start">${D.startHere.map((h) => {
-      const inner = `<b>${esc(h.title)}</b>${h.why ? `<div>${esc(h.why)}</div>` : ''}${h.file ? `<small>${esc(h.file)}</small>` : ''}`;
-      return h.href ? `<a href="${esc(h.href)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="item">${inner}</div>`;
-    }).join('')}</div>`;
+  // normalise to a box with margins (x = centre of tile, y = top of card)
+  const xs = Object.values(p).map((q) => q.x), ys = Object.values(p).map((q) => q.y);
+  const minX = Math.min(...xs) - LABEL_W / 2 - 16, minY = Math.min(...ys) - 16;
+  Object.values(p).forEach((q) => { q.x -= minX; q.y -= minY; });
+  const w = Math.max(...xs) - Math.min(...xs) + LABEL_W + 32;
+  const h = Math.max(...ys) - Math.min(...ys) + TILE_H + 32;
+  return { p, w, h, maxPer };
+}
+const centre = (id) => ({ x: pos[id].x, y: pos[id].y + CARD / 2 });
+function edgePath(e) {
+  const a = centre(e.from), b = centre(e.to);
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const r = CARD / 2 + 20;
+  const ra = rank(e.from), rb = rank(e.to);
+  if (rb <= ra && d > 1) { // going back or sideways: arc around
+    const nx = -dy / d, ny = dx / d, bend = 90;
+    const s = { x: a.x + nx * r * 0.7 + (dx / d) * r * 0.7, y: a.y + ny * r * 0.7 + (dy / d) * r * 0.7 };
+    const t = { x: b.x + nx * r * 0.7 - (dx / d) * r * 0.7, y: b.y + ny * r * 0.7 - (dy / d) * r * 0.7 };
+    return { d: `M${s.x},${s.y} C${s.x + nx * bend},${s.y + ny * bend} ${t.x + nx * bend},${t.y + ny * bend} ${t.x},${t.y}`, mid: { x: (s.x + t.x) / 2 + nx * bend * 0.75, y: (s.y + t.y) / 2 + ny * bend * 0.75 } };
   }
-  const panel = $('panel'); panel.innerHTML = html; panel.scrollTop = 0;
-  panel.classList.remove('fade'); void panel.offsetWidth; panel.classList.add('fade');
-
-  applyMapState(i);
-  [...dotsEl.children].forEach((d, k) => { d.classList.toggle('done', k < i); d.classList.toggle('active', k === i); d.firstChild.style.width = k < i ? '100%' : '0'; });
-  $('count').textContent = `${i + 1} / ${D.scenes.length}`;
-  $('prev').disabled = i === 0;
+  const s = { x: a.x + (dx / d) * r, y: a.y + (dy / d) * r }, t = { x: b.x - (dx / d) * r, y: b.y - (dy / d) * r };
+  if (orient === 'h') { const m = (t.x - s.x) / 2; return { d: `M${s.x},${s.y} C${s.x + m},${s.y} ${t.x - m},${t.y} ${t.x},${t.y}`, mid: { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 } }; }
+  const m = (t.y - s.y) / 2; return { d: `M${s.x},${s.y} C${s.x},${s.y + m} ${t.x},${t.y - m} ${t.x},${t.y}`, mid: { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 } };
+}
+const rankIdx = {}; D.layout.ranks.forEach((ids, r) => ids.forEach((id) => { rankIdx[id] = r; }));
+const rank = (id) => rankIdx[id] || 0;
+function fit() {
+  const box = $('mapbox').getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const H = place('h'), V = place('v');
+  const sH = Math.min(box.width / H.w, box.height / H.h), sV = Math.min(box.width / V.w, box.height / V.h);
+  const o = sV > sH * 1.12 ? 'v' : 'h'; const L = o === 'h' ? H : V;
+  const changed = o !== orient || L.w !== mapW || L.h !== mapH;
+  if (changed) {
+    orient = o; pos = L.p; mapW = L.w; mapH = L.h;
+    $('map').style.width = mapW + 'px'; $('map').style.height = mapH + 'px';
+    wires.setAttribute('width', mapW); wires.setAttribute('height', mapH);
+    for (const id in tiles) { tiles[id].style.left = pos[id].x + 'px'; tiles[id].style.top = pos[id].y + 'px'; tiles[id].style.width = LABEL_W + 'px'; }
+    for (const id in wireOf) {
+      const w = wireOf[id]; const g = edgePath(w.e);
+      w.base.setAttribute('d', g.d); w.hot.setAttribute('d', g.d); w.len = w.hot.getTotalLength();
+      w.hot.style.strokeDasharray = `${w.len}`;
+      if (w.lab) { w.lab.style.left = g.mid.x + 'px'; w.lab.style.top = (g.mid.y - (orient === 'h' && Math.abs(pos[w.e.from].y - pos[w.e.to].y) < 1 ? 30 : 0)) + 'px'; }
+    }
+  }
+  const s = Math.min(o === 'h' ? sH : sV, 1.25);
+  $('map').style.transform = `translate(${(box.width - mapW * s) / 2}px,${(box.height - mapH * s) / 2}px) scale(${s})`;
+  if (changed && lastPaint && !painting) paint(...lastPaint); // geometry changed: redraw the dot and wires
 }
 
-function markWord(k) {
-  const spans = $('narr')?.children; if (!spans) return;
-  for (let j = 0; j < spans.length; j++) { spans[j].classList.toggle('said', j < k); spans[j].classList.toggle('now', j === k); }
+// ---------------- per-scene timing helpers ----------------
+const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const PARTS = D.scenes.map((s, i) => {
+  if (s.kind !== 'parts') return [];
+  const ids = s.focus.filter((id) => comp[id]); const ws = WORDS[i].map((w) => norm(w.w)); const d = TL[i].duration;
+  let from = 0, ok = true;
+  const found = ids.map((id) => {
+    const key = comp[id].label.split(/\s+/).map(norm).sort((a, b) => b.length - a.length)[0] || '';
+    const at = key.length > 2 ? ws.findIndex((w, j) => j >= from && w.startsWith(key)) : -1;
+    if (at < 0) { ok = false; return null; }
+    from = at + 1; return { id, t: Math.max(0, WORDS[i][at].t - 0.25) };
+  });
+  if (ok) return found;
+  return ids.map((id, k) => ({ id, t: 0.5 + (k * (d - 0.5)) / ids.length }));
+});
+function partAt(i, local) { const P = PARTS[i]; let k = -1; P.forEach((p, j) => { if (p.t <= local) k = j; }); return k; }
+function tileState(i, local, id) {
+  if (i < 0) return [0, 0];
+  const s = D.scenes[i], f = s.focus;
+  if (s.kind === 'what') return [REDUCE ? 1 : ease((local - 0.25 - comp[id].k * 0.16) / 0.5), 0];
+  if (s.kind === 'recap') return [1, 0];
+  if (s.kind === 'parts') {
+    if (!f.includes(id)) return [DIM, 0];
+    const P = PARTS[i], k = P.findIndex((p) => p.id === id); if (k < 0) return [1, 0];
+    const on = clamp((local - P[k].t) / 0.3), off = k + 1 < P.length ? clamp((local - P[k + 1].t) / 0.3) : 0;
+    return [1, on * (1 - off)];
+  }
+  if (!f.length) return [1, 0];
+  return f.includes(id) ? [1, 1] : [DIM, 0];
 }
-function stopSpeech() { clearInterval(speechTimer); if ('speechSynthesis' in window) speechSynthesis.cancel(); utter = null; }
+const flowOn = (i, id) => (i >= 0 && D.scenes[i].flow.includes(id) ? 1 : 0);
+
+// ---------------- painting ----------------
+let shownScene = -1, prevScene = -1, capKey = '', capSpans = [], calloutK = -2;
+function setScene(i) {
+  if (shownScene === i) return;
+  prevScene = shownScene; shownScene = i;
+  const s = D.scenes[i];
+  $('kicker').textContent = s.kind === 'recap' ? s.title : KIND[s.kind] || '';
+  $('title').textContent = s.title;
+  $('counter').textContent = `${i + 1} / ${N}`;
+  document.body.classList.toggle('recap', s.kind === 'recap');
+  $('mapbox').style.display = s.kind === 'recap' ? 'none' : '';
+  $('callout').style.display = s.kind === 'parts' && PARTS[i].length ? 'flex' : 'none';
+  $('recap').style.display = s.kind === 'recap' ? 'flex' : 'none';
+  const rel = $('relies'); rel.innerHTML = '';
+  if (s.kind === 'relies_on' && D.relies_on.length) {
+    D.relies_on.forEach((r) => { const c = make('div', 'rcard'); const t = make('div'); t.append(make('b', '', r.label), make('span', '', r.plain)); c.append(make('div', 'ic', r.icon), t); rel.append(c); });
+    rel.style.display = 'flex';
+  } else rel.style.display = 'none';
+  calloutK = -2; capKey = '';
+  if (!RECORD && started) history.replaceState(null, '', `#scene-${i + 1}`);
+  fit();
+}
+let painting = false;
+function paint(i, local, enterT) {
+  painting = true;
+  try { paintNow(i, local, enterT); } finally { painting = false; }
+  lastPaint = [i, local, enterT];
+}
+function paintNow(i, local, enterT) {
+  setScene(i);
+  const s = D.scenes[i], d = TL[i].duration;
+  const e = REDUCE ? 1 : ease(enterT / 0.6);
+  const head = document.querySelector('.heading');
+  head.style.opacity = e; head.style.transform = `translateY(${(1 - e) * 14}px)`;
+  const pEnd = prevScene >= 0 ? TL[prevScene].duration : 0;
+  for (const id in tiles) {
+    const [v1, l1] = tileState(prevScene, pEnd, id), [v2, l2] = tileState(i, local, id);
+    const v = s.kind === 'what' ? v2 : lerp(v1, v2, e), l = lerp(l1, l2, e);
+    tiles[id].style.setProperty('--vis', v.toFixed(3)); tiles[id].style.setProperty('--lit', l.toFixed(3));
+    tiles[id].querySelector('.lb').style.color = l > 0.5 ? 'var(--accent-ink)' : '';
+  }
+  for (const id in wireOf) {
+    const w = wireOf[id];
+    const vis = Math.min(+tiles[w.e.from].style.getPropertyValue('--vis'), +tiles[w.e.to].style.getPropertyValue('--vis'));
+    const on = lerp(flowOn(prevScene, id), flowOn(i, id), e);
+    w.base.style.opacity = (0.2 + 0.8 * vis) * (1 - on * 0.6);
+    w.hot.style.opacity = on; w.hot.style.strokeDashoffset = REDUCE ? 0 : w.len * (1 - ease((enterT - 0.2) / 0.7));
+    if (w.lab) w.lab.style.opacity = on;
+  }
+  // the dot travels the flow edges in order, then rests, then loops
+  const flow = s.flow.filter((id) => wireOf[id] && wireOf[id].len);
+  dot.style.opacity = 0;
+  if (flow.length && !REDUCE && s.kind !== 'recap') {
+    const P = clamp(d / (flow.length * 2.2), 1.3, 2.4), cycle = flow.length * P + 0.7;
+    const t = local - 0.7;
+    if (t >= 0) {
+      const ph = t % cycle, k = Math.floor(ph / P);
+      if (k < flow.length) {
+        const w = wireOf[flow[k]], x = (ph - k * P) / P;
+        const pt = w.hot.getPointAtLength(easeIO(x) * w.len);
+        dot.style.left = pt.x + 'px'; dot.style.top = pt.y + 'px';
+        dot.style.opacity = Math.min(clamp(x / 0.12), clamp((1 - x) / 0.12) + (k + 1 < flow.length ? 1 : 0), 1);
+      }
+    }
+  }
+  if (s.kind === 'parts' && PARTS[i].length) {
+    const k = partAt(i, local), co = $('callout');
+    if (k !== calloutK) {
+      calloutK = k; const c = comp[(PARTS[i][Math.max(0, k)] || {}).id];
+      $('co-ic').textContent = c ? c.icon : ''; $('co-lb').textContent = c ? c.label : ''; $('co-tx').textContent = c ? c.plain : '';
+    }
+    co.style.opacity = k < 0 ? 0 : (REDUCE ? 1 : ease((local - PARTS[i][k].t) / 0.35));
+  }
+  if (s.kind === 'relies_on') {
+    [...$('relies').children].forEach((c, k) => { const v = REDUCE ? 1 : ease((local - 0.5 - k * 0.6) / 0.5); c.style.opacity = v; c.style.transform = `translateY(${(1 - v) * 16}px)`; });
+  }
+  if (s.kind === 'recap') {
+    $('rc-q').style.opacity = e; $('rc-q').style.transform = `translateY(${(1 - e) * 14}px)`;
+    [...$('rc-chips').children].forEach((c, k) => { c.style.opacity = REDUCE ? 1 : ease((local - 0.8 - k * 0.15) / 0.4); });
+  }
+  paintCaption(i, local);
+  segs.forEach((f, k) => { f.style.width = k < i ? '100%' : k > i ? '0%' : `${clamp(local / d) * 100}%`; });
+  $('clock').textContent = `${mmss(TL[i].start + Math.min(local, d))} / ${mmss(TOTAL)}`;
+}
+function paintCaption(i, local) {
+  const ws = WORDS[i], ch = CHUNKS[i] || [[0, ws.length]];
+  let k = -1; for (let j = 0; j < ws.length; j++) { if (ws[j].t <= local) k = j; else break; }
+  let c = ch.findIndex(([, b]) => k < b); if (c < 0) c = ch.length - 1;
+  const key = `${i}:${c}:${ch.length}`;
+  const cap = $('cap');
+  if (key !== capKey) {
+    capKey = key; cap.innerHTML = ''; capSpans = [];
+    const [a, b] = ch[c];
+    for (let j = a; j < b; j++) { const sp = make('span', 'w', ws[j].w); capSpans.push(sp); cap.append(sp, document.createTextNode(j + 1 < b ? ' ' : '')); }
+  }
+  const a = ch[c][0];
+  capSpans.forEach((sp, n) => { const j = a + n; const cls = j < k ? 'w said' : j === k ? 'w now' : 'w'; if (sp.className !== cls) sp.className = cls; });
+  const since = local - (ws[a] ? ws[a].t : 0) + 0.2;
+  cap.style.opacity = REDUCE || c === 0 ? 1 : ease(since / 0.25);
+}
+
+// ---------------- layout mode ----------------
+function setMode() {
+  const v = FORCE_V || innerWidth < 700;
+  document.body.classList.toggle('v', v);
+  // phones: tighter spacing and bigger labels relative to the cards, so the map stays readable when scaled down
+  if (v) { LABEL_W = 186; GAP = 62; TILE_H = 128 + 12 + 76; } else { LABEL_W = 210; GAP = 150; TILE_H = 128 + 14 + 56; }
+  CHUNKS = WORDS.map((ws) => chunksOf(ws, v ? 10 : 18));
+  capKey = '';
+  orient = ''; fit();
+}
+
+// ---------------- playback (live) ----------------
+let cur = 0, local = 0, playing = false, muted = false, phase = 'scene', gap = 0, shownAt = performance.now(), started = false, done = false;
+let media = null, utter = null, speechDone = true;
+const audioEls = {};
+function audioFor(i) {
+  const id = D.scenes[i] && D.scenes[i].id;
+  if (RECORD || !id || !D.audio[id]) return null;
+  if (!audioEls[id]) {
+    const bin = atob(D.audio[id]); const u8 = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+    const a = new Audio(URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })));
+    a.preload = 'auto'; a.addEventListener('error', () => { a.broken = true; });
+    audioEls[id] = a;
+  }
+  const a = audioEls[id]; return a.broken ? null : a;
+}
 function pickVoice() {
-  if (!('speechSynthesis' in window)) return null;
-  const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
-  return vs.find((v) => /natural|neural|premium|enhanced/i.test(v.name)) || vs.find((v) => /Google US English|Samantha|Daniel|Aria|Jenny/i.test(v.name)) || vs[0] || null;
+  const vs = speechSynthesis.getVoices().filter((v) => /^en(-|_|$)/i.test(v.lang));
+  return vs.find((v) => /natural|neural|premium|enhanced/i.test(v.name)) || vs.find((v) => /Google US English|Samantha|Aria|Jenny|Daniel|Karen/i.test(v.name)) || vs.find((v) => /en-US/i.test(v.lang)) || vs[0] || null;
 }
-function speak(i) {
+function speakFrom(t) {
   stopSpeech();
-  const s = D.scenes[i], words = s.narration.split(/\s+/).filter(Boolean);
-  const rate = 1.0, wps = 2.55 * rate * (muted ? SPEED : 1);
-  sceneDur = (words.length / wps) * 1000 + 900; sceneStart = performance.now();
-  const fill = dotsEl.children[i].firstChild;
-  let spokenIdx = -1, ended = false;
-  const finish = () => { if (ended) return; ended = true; clearInterval(speechTimer); markWord(words.length); fill.style.width = '100%'; if (playing) setTimeout(() => playing && (cur < D.scenes.length - 1 ? go(cur + 1, true) : (setPlaying(false), window.__tourDone = true)), 700 / SPEED); };
-  // timer drives progress + word highlight (fallback when boundary events are missing)
-  speechTimer = setInterval(() => {
-    const t = performance.now() - sceneStart, frac = Math.min(1, t / sceneDur);
-    fill.style.width = (frac * 100) + '%';
-    if (muted || !utter || spokenIdx < 0) markWord(Math.floor(frac * words.length));
-    if (muted && t >= sceneDur) finish();
-    if (!muted && utter && t > sceneDur * 2.5) finish(); // safety net if onend never fires
-  }, 80);
-  if (muted || !('speechSynthesis' in window)) return;
-  utter = new SpeechSynthesisUtterance(s.narration);
-  const v = pickVoice(); if (v) utter.voice = v;
-  utter.rate = rate;
-  const starts = []; let acc = 0; words.forEach((w) => { starts.push(acc); acc += w.length + 1; });
-  utter.onboundary = (ev) => { if (ev.name && ev.name !== 'word') return; let k = 0; while (k + 1 < starts.length && starts[k + 1] <= ev.charIndex) k++; spokenIdx = k; markWord(k); };
-  utter.onend = finish; utter.onerror = () => { muted = true; };
-  speechSynthesis.speak(utter);
+  if (muted || RECORD || !('speechSynthesis' in window)) return;
+  const ws = WORDS[cur]; const k = ws.findIndex((w) => w.t >= t - 0.05); if (k < 0) return;
+  const u = new SpeechSynthesisUtterance(ws.slice(k).map((w) => w.w).join(' '));
+  u.lang = 'en-US'; const v = pickVoice(); if (v) u.voice = v;
+  u.onend = u.onerror = () => { if (utter === u) speechDone = true; };
+  utter = u; speechDone = false; speechSynthesis.speak(u);
 }
-function go(i, autoplay) {
-  cur = Math.max(0, Math.min(D.scenes.length - 1, i));
-  try { history.replaceState(null, '', '#scene-' + (cur + 1)); } catch (_) {}
-  renderScene(cur);
-  if (autoplay) speak(cur); else { stopSpeech(); markWord(-1); }
+function stopSpeech() { if (utter) { utter = null; try { speechSynthesis.cancel(); } catch (_) {} } speechDone = true; }
+function startMedia() {
+  stopMedia();
+  if (RECORD) return;
+  const a = audioFor(cur);
+  if (a) {
+    media = { a }; a.muted = muted;
+    try { a.currentTime = Math.min(local, TL[cur].duration); } catch (_) {}
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { if (media && media.a === a) { a.broken = true; media = null; speakFrom(local); } });
+  } else speakFrom(local);
+}
+function stopMedia() { if (media) media.a.pause(); media = null; stopSpeech(); }
+function show(i) {
+  cur = clamp(i, 0, N - 1); local = 0; phase = 'scene'; gap = 0; shownAt = performance.now();
+  if (playing) startMedia(); else stopMedia();
+  audioFor(cur + 1);
 }
 function setPlaying(p) {
-  playing = p; $('play').textContent = p ? '❚❚ Pause' : (cur === D.scenes.length - 1 ? '↺ Replay' : '▶ Play tour');
-  if (p) { if (cur === D.scenes.length - 1 && !utter) go(0, true); else speak(cur); } else stopSpeech();
+  playing = p;
+  $('pp').innerHTML = p ? ICON.pause : ICON.play;
+  $('pp').setAttribute('aria-label', p ? 'Pause (space)' : 'Play (space)');
 }
-function setMuted(m) { muted = m; $('mute').textContent = m ? '🔇 Muted' : '🔊 Voice'; if (playing) speak(cur); }
+function leaveCovers() { started = true; $('cover').classList.add('gone'); $('end').classList.add('gone'); }
+function play() {
+  if (RECORD) { recStart = performance.now() - recT * 1000; return; }
+  leaveCovers();
+  if (done) { done = false; window.__tourDone = false; show(0); }
+  setPlaying(true);
+  if (phase === 'scene') startMedia();
+  history.replaceState(null, '', `#scene-${cur + 1}`);
+}
+function pause() {
+  if (RECORD) { recStart = null; return; }
+  setPlaying(false); stopMedia();
+}
+function go(i) {
+  if (RECORD) { seek(TL[clamp(i, 0, N - 1)].start); return; }
+  leaveCovers();
+  if (done) { done = false; window.__tourDone = false; }
+  show(i);
+}
+function finish() {
+  setPlaying(false); stopMedia(); done = true; window.__tourDone = true;
+  $('end').classList.remove('gone');
+}
+function toggleMute() {
+  muted = !muted;
+  Object.values(audioEls).forEach((a) => { a.muted = muted; });
+  if (muted) stopSpeech(); else if (playing && phase === 'scene' && !media) speakFrom(local);
+  $('mute').innerHTML = muted ? ICON.muted : ICON.sound;
+  $('mute').setAttribute('aria-label', muted ? 'Unmute (m)' : 'Mute (m)');
+  hint(muted ? 'Sound off' : 'Sound on');
+}
+let hintTimer = 0;
+function hint(text) { const h = $('hint'); h.textContent = text; h.classList.add('on'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('on'), 1100); }
 
-$('play').onclick = () => setPlaying(!playing);
-$('mute').onclick = () => setMuted(!muted);
-$('prev').onclick = () => go(cur - 1, playing);
-$('next').onclick = () => go(cur + 1, playing);
-addEventListener('keydown', (e) => {
-  if (e.target.closest && e.target.closest('input,textarea')) return;
-  if (e.key === 'ArrowRight') go(cur + 1, playing);
-  else if (e.key === 'ArrowLeft') go(cur - 1, playing);
-  else if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
-  else if (e.key === 'm') setMuted(!muted);
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (RECORD) {
+    if (recStart != null) seek((now - recStart) / 1000);
+  } else {
+    const d = TL[cur].duration;
+    if (playing && phase === 'scene') {
+      if (media) {
+        const a = media.a;
+        local = Math.max(local, a.currentTime);
+        if (a.ended) { phase = 'gap'; gap = PAUSE; local = Math.max(local, d); media = null; }
+      } else {
+        local += dt;
+        if (local >= d && (speechDone || local >= d + 6)) { phase = 'gap'; gap = PAUSE; stopSpeech(); }
+      }
+    } else if (playing && phase === 'gap') {
+      gap -= dt;
+      if (gap <= 0) { if (cur < N - 1) show(cur + 1); else finish(); }
+    }
+    paint(cur, Math.min(local, d), (now - shownAt) / 1000);
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------------- recording / frame stepping ----------------
+let recStart = null, recT = 0;
+function seek(t) {
+  recT = Math.max(0, t);
+  let i = 0; for (let j = 0; j < N; j++) if (TL[j].start <= recT) i = j;
+  if (i !== shownScene) { setScene(i); prevScene = i - 1; }
+  cur = i;
+  const loc = recT - TL[i].start;
+  paint(i, Math.min(loc, TL[i].duration), loc);
+  if (recT >= TOTAL) { done = true; window.__tourDone = true; recStart = null; }
+}
+
+// ---------------- wiring ----------------
+$('bigplay').addEventListener('click', play);
+$('replay').addEventListener('click', () => { done = false; leaveCovers(); show(0); play(); });
+$('pp').addEventListener('click', () => (playing ? pause() : play()));
+$('prev').addEventListener('click', () => go(local > 2.5 ? cur : cur - 1));
+$('next').addEventListener('click', () => (cur < N - 1 ? go(cur + 1) : finish()));
+$('mute').addEventListener('click', toggleMute);
+addEventListener('keydown', (ev) => {
+  if (RECORD || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.key === 'ArrowRight') { ev.preventDefault(); cur < N - 1 ? go(cur + 1) : finish(); }
+  else if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(cur - 1); }
+  else if (ev.key === ' ' || ev.key === 'k') { if (ev.target.tagName === 'BUTTON' && ev.key === ' ') return; ev.preventDefault(); playing ? pause() : play(); }
+  else if (ev.key === 'm' || ev.key === 'M') toggleMute();
 });
-if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
-setMuted(muted);
-const fromHash = /^#scene-(\d+)$/.exec(location.hash);
-const startAt = Math.max(0, (parseInt(fromHash ? fromHash[1] : params.get('scene'), 10) || 1) - 1);
-addEventListener('hashchange', () => { const m = /^#scene-(\d+)$/.exec(location.hash); if (m && +m[1] - 1 !== cur) go(+m[1] - 1, playing); });
-go(startAt, false);
-if (params.has('autoplay')) setPlaying(true);
-window.__tour = { go, setPlaying, get cur() { return cur; }, scenes: D.scenes.length };
+function fromHash() { const m = /^#scene-(\d+)$/.exec(location.hash); return m ? clamp(parseInt(m[1], 10) - 1, 0, N - 1) : null; }
+addEventListener('hashchange', () => { const h = fromHash(); if (h != null && h !== cur) go(h); });
+addEventListener('resize', setMode);
+if ('ResizeObserver' in window) new ResizeObserver(() => fit()).observe($('mapbox'));
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing && !RECORD) pause(); });
+
+setPlaying(false);
+$('mute').innerHTML = ICON.sound;
+setMode();
+window.__tour = {
+  go, play, pause, seek,
+  get cur() { return cur; },
+  get done() { return done; },
+  scenes: N,
+  timeline: TL,
+  duration: TOTAL,
+};
+const deep = fromHash();
+if (RECORD) seek(0);
+else if (deep != null) { leaveCovers(); show(deep); }
+else show(0);
+if (!RECORD) paint(cur, 0, REDUCE ? 1 : 0);
+requestAnimationFrame((t) => { last = t; tick(t); });
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
+  fit(); if (RECORD) seek(recT);
+  requestAnimationFrame(() => { window.__tourReady = true; });
+});
 })();
 </script>
 </body>

@@ -3,120 +3,266 @@
     "name": "nanoGPT",
     "url": "https://github.com/karpathy/nanoGPT",
     "ref": "3adf61e154c3fe3fca428ad6bc3818b27a3b8291",
-    "tagline": "The simplest, fastest repository for training and finetuning medium-sized GPTs.",
-    "language": "Python"
+    "tagline": "Teaches a computer to write like the text you give it."
   },
   "components": [
-    { "id": "data", "label": "Data prep", "kind": "data", "files": ["data/shakespeare_char/prepare.py", "data/openwebtext/prepare.py"], "blurb": "Turns raw text into train.bin and val.bin token files" },
-    { "id": "config", "label": "Config", "kind": "config", "files": ["configurator.py", "config/train_shakespeare_char.py"], "blurb": "Plain Python globals, overridden from the command line" },
-    { "id": "hf", "label": "GPT-2 weights", "kind": "external", "files": [], "blurb": "OpenAI GPT-2 checkpoints loaded via Hugging Face transformers" },
-    { "id": "train", "label": "Training loop", "kind": "entry", "files": ["train.py"], "blurb": "Batches, forward, backward, optimizer step, checkpoints" },
-    { "id": "sample", "label": "Sampling", "kind": "entry", "files": ["sample.py"], "blurb": "Loads a checkpoint and generates text" },
-    { "id": "model", "label": "GPT model", "kind": "core", "files": ["model.py"], "blurb": "The whole Transformer in about 300 lines" }
+    {
+      "id": "cleanup",
+      "label": "Cleanup",
+      "icon": "🧹",
+      "plain": "Turns the plays into numbers a computer can count.",
+      "files": [
+        "data/shakespeare_char/prepare.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "practice",
+      "label": "Practice",
+      "icon": "🏋️",
+      "plain": "Reads the numbers over and over, getting better at guessing.",
+      "files": [
+        "train.py",
+        "config/train_shakespeare_char.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "brain",
+      "label": "The brain",
+      "icon": "🧠",
+      "plain": "The guessing engine: millions of dials that practice tunes.",
+      "files": [
+        "model.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "writing",
+      "label": "Writing",
+      "icon": "✍️",
+      "plain": "Uses the tuned brain to write new text, one letter at a time.",
+      "files": [
+        "sample.py"
+      ],
+      "kind": "core"
+    }
   ],
   "edges": [
-    { "id": "e_data", "from": "data", "to": "train", "label": "train.bin" },
-    { "id": "e_cfg", "from": "config", "to": "train", "label": "globals" },
-    { "id": "e_fwd", "from": "train", "to": "model", "label": "X, Y" },
-    { "id": "e_loss", "from": "model", "to": "train", "label": "logits, loss" },
-    { "id": "e_ckpt", "from": "train", "to": "sample", "label": "ckpt.pt" },
-    { "id": "e_gen", "from": "sample", "to": "model", "label": "generate()" },
-    { "id": "e_hf", "from": "hf", "to": "model", "label": "from_pretrained" }
+    {
+      "id": "e_numbers",
+      "from": "cleanup",
+      "to": "practice",
+      "label": "numbers"
+    },
+    {
+      "id": "e_tunes",
+      "from": "practice",
+      "to": "brain",
+      "label": "tunes"
+    },
+    {
+      "id": "e_asks",
+      "from": "writing",
+      "to": "brain",
+      "label": "asks"
+    }
   ],
-  "scenes": [
+  "relies_on": [
     {
-      "id": "overview",
-      "title": "A whole GPT in two files",
-      "narration": "nanoGPT trains a GPT from scratch, and almost everything lives in two files. Model dot py defines the Transformer. Train dot py runs the training loop. Around them sit a data prep script, a tiny config system, and a sampling script that talks to the trained model. We will follow one path: text becomes tokens, tokens become batches, batches become a loss, and the loss becomes a checkpoint you can sample from.",
-      "focus": [],
-      "flow": []
-    },
-    {
-      "id": "data",
-      "title": "Text becomes a flat file of numbers",
-      "narration": "Before training, a prepare script reads raw text, like the complete works of Shakespeare, and encodes every character or token into an integer. It splits ninety percent for training and ten for validation, then dumps them as raw sixteen bit integers into train dot bin and val dot bin. No dataset classes, no framework. Just a big array of numbers on disk.",
-      "focus": ["data"],
-      "flow": [],
-      "code": [
-        { "file": "data/shakespeare_char/prepare.py", "lines": [47, 52], "anchor": "train_ids.tofile(", "note": "uint16 is enough because the vocabulary is under 65,536 tokens." }
+      "icon": "🎮",
+      "label": "Graphics card",
+      "plain": "Set up for a gaming-style graphics chip; a laptop works, slower.",
+      "evidence": [
+        {
+          "file": "train.py",
+          "lines": [
+            72,
+            72
+          ],
+          "anchor": "device = 'cuda'"
+        }
       ]
     },
     {
-      "id": "batches",
-      "title": "The poor man's data loader",
-      "narration": "Training reads those files with get batch. It memory maps the bin file, picks random starting positions, and slices out windows of block size tokens. The target y is simply x shifted by one position, so the model learns to predict the next token at every step. Notice the comment: the memory map is recreated on every call to dodge a memory leak.",
-      "focus": ["data", "train"],
-      "flow": ["e_data"],
-      "code": [
-        { "file": "train.py", "lines": [116, 131], "anchor": "def get_batch(split):", "note": "x and y are both shaped batch size by block size; y is x shifted one token ahead." }
+      "icon": "📜",
+      "label": "Shakespeare text",
+      "plain": "Downloaded from the internet the first time the cleanup runs.",
+      "evidence": [
+        {
+          "file": "data/shakespeare_char/prepare.py",
+          "lines": [
+            12,
+            17
+          ],
+          "anchor": "requests.get(data_url)"
+        }
       ]
     },
     {
-      "id": "config",
-      "title": "Config is just Python globals",
-      "narration": "There is no config framework here. Train dot py declares every setting as a plain global variable, then executes configurator dot py. That script runs any config file you pass, and turns flags like batch size equals thirty two into new global values, checking the types match. Karpathy calls it probably a terrible idea, but it means every knob is one readable line.",
-      "focus": ["config", "train"],
-      "flow": ["e_cfg"],
-      "code": [
-        { "file": "configurator.py", "lines": [20, 28], "anchor": "exec(open(config_file).read())", "note": "A config file is executed straight into train.py's globals." },
-        { "file": "configurator.py", "lines": [42, 45], "anchor": "globals()[key] = attempt" }
-      ]
-    },
-    {
-      "id": "forward",
-      "title": "One forward pass through the GPT",
-      "narration": "Each batch goes into the GPT model's forward method. Token ids are looked up in a token embedding table, positions get their own embedding, and the two are added. The result flows through a stack of Transformer blocks, a final layer norm, and the language model head, which scores every word in the vocabulary. When targets are given, it returns a cross entropy loss too.",
-      "focus": ["train", "model"],
-      "flow": ["e_fwd"],
-      "code": [
-        { "file": "model.py", "lines": [170, 193], "anchor": "def forward(self, idx, targets=None):", "note": "At inference time only the last position is projected to logits — a small speed trick." }
-      ]
-    },
-    {
-      "id": "block",
-      "title": "Inside a block: attention plus MLP",
-      "narration": "Every block is two residual steps: layer norm then causal self attention, and layer norm then a small MLP. Attention splits into heads and, when PyTorch supports it, uses the fused flash attention kernel with is causal set to true, so each token can only look backwards. Otherwise it falls back to a manual version that masks the future with negative infinity.",
-      "focus": ["model"],
-      "flow": [],
-      "code": [
-        { "file": "model.py", "lines": [103, 106], "anchor": "x = x + self.attn(self.ln_1(x))" },
-        { "file": "model.py", "lines": [61, 71], "anchor": "is_causal=True", "note": "Flash attention when available; the manual path is the textbook formula." }
-      ]
-    },
-    {
-      "id": "step",
-      "title": "Loss comes back, weights move",
-      "narration": "Back in the training loop, the loss is divided across micro steps for gradient accumulation, which simulates a bigger batch. While the GPU is busy, the next batch is already being fetched. The gradient scaler handles sixteen bit precision, gradients are clipped, the optimizer steps, and gradients are freed immediately to save memory. That is one iteration, repeated thousands of times.",
-      "focus": ["model", "train"],
-      "flow": ["e_loss"],
-      "code": [
-        { "file": "train.py", "lines": [290, 314], "anchor": "scaler.scale(loss).backward()", "note": "With DDP, gradients only sync on the last micro step." }
-      ]
-    },
-    {
-      "id": "sample",
-      "title": "Checkpoint, then generate text",
-      "narration": "Every eval interval, the loop measures validation loss and saves a checkpoint with the model, the optimizer and the config. Sample dot py loads that file, rebuilds the GPT, and calls generate. Generate is a simple loop: crop the context to block size, take the logits for the last position, apply temperature and top k, sample one token, append it, and go again.",
-      "focus": ["train", "sample", "model"],
-      "flow": ["e_ckpt", "e_gen"],
-      "code": [
-        { "file": "model.py", "lines": [313, 328], "anchor": "idx_next = torch.multinomial(probs, num_samples=1)", "note": "Autoregressive sampling: one token per loop iteration." }
-      ]
-    },
-    {
-      "id": "start",
-      "title": "Where to start",
-      "narration": "To try it, prepare the Shakespeare character dataset and train with the matching config. It is small enough for a laptop. To skip training, set init from to a GPT two variant and nanoGPT pulls OpenAI's weights through Hugging Face. Good first changes: shrink or grow the model in the config file, or swap in your own text in a new prepare script.",
-      "focus": ["config", "hf", "model"],
-      "flow": ["e_hf"],
-      "code": [
-        { "file": "config/train_shakespeare_char.py", "lines": [16, 25], "anchor": "# baby GPT model :)", "note": "python data/shakespeare_char/prepare.py && python train.py config/train_shakespeare_char.py" }
+      "icon": "🤗",
+      "label": "GPT-2 (optional)",
+      "plain": "Can start from OpenAI's GPT-2, fetched from Hugging Face.",
+      "evidence": [
+        {
+          "file": "model.py",
+          "lines": [
+            207,
+            213
+          ],
+          "anchor": "from transformers import GPT2LMHeadModel"
+        }
       ]
     }
   ],
-  "start_here": [
-    { "title": "Train a baby GPT on Shakespeare", "file": "config/train_shakespeare_char.py", "why": "6 layers, 6 heads, runs on a laptop. Every knob is a plain variable." },
-    { "title": "Use your own text", "file": "data/shakespeare_char/prepare.py", "why": "Copy this script, point it at your text, keep the train.bin/val.bin output." },
-    { "title": "Read the whole model", "file": "model.py", "why": "~330 lines: attention, MLP, blocks, GPT, generate." }
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What nano GPT is",
+      "narration": "nano GPT teaches a computer to write like the text you give it. Feed it Shakespeare's plays and, after some practice, it writes new lines that sound like Shakespeare. It is small on purpose, so one person can read all of it.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            13,
+            13
+          ],
+          "anchor": "The code itself is plain and readable"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Four parts",
+      "narration": "Four parts do the work. Cleanup turns the plays into numbers. Practice reads those numbers over and over. The brain is a huge set of dials that practice slowly tunes. Writing then asks the tuned brain for new text.",
+      "focus": [
+        "cleanup",
+        "practice",
+        "brain",
+        "writing"
+      ],
+      "flow": [
+        "e_numbers",
+        "e_tunes",
+        "e_asks"
+      ],
+      "evidence": [
+        {
+          "file": "model.py",
+          "lines": [
+            118,
+            118
+          ],
+          "anchor": "class GPT(nn.Module):"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "Step one: the plays become numbers",
+      "narration": "Let's follow Shakespeare through. Cleanup downloads about a million letters of his plays. It swaps each of the sixty five different characters for a number, like a secret code, and sets one tenth aside for a test later.",
+      "focus": [
+        "cleanup"
+      ],
+      "flow": [
+        "e_numbers"
+      ],
+      "evidence": [
+        {
+          "file": "data/shakespeare_char/prepare.py",
+          "lines": [
+            29,
+            40
+          ],
+          "anchor": "train_data = data[:int(n*0.9)]"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Step two: practice guessing",
+      "narration": "Practice shows the brain short stretches of the plays and asks it to guess each next letter. Every wrong guess nudges the dials. Every two hundred fifty rounds it takes the test, and it saves a copy whenever the score improves.",
+      "focus": [
+        "practice",
+        "brain"
+      ],
+      "flow": [
+        "e_tunes"
+      ],
+      "evidence": [
+        {
+          "file": "train.py",
+          "lines": [
+            263,
+            286
+          ],
+          "anchor": "if losses['val'] < best_val_loss or always_save_checkpoint:"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Step three: new Shakespeare",
+      "narration": "Writing loads the best saved copy and starts from a blank line. It asks the brain which letter is likely next, picks one with a little chance, adds it, and repeats, until it has written new speeches in Shakespeare's style.",
+      "focus": [
+        "writing",
+        "brain"
+      ],
+      "flow": [
+        "e_asks"
+      ],
+      "evidence": [
+        {
+          "file": "model.py",
+          "lines": [
+            312,
+            328
+          ],
+          "anchor": "idx_next = torch.multinomial(probs, num_samples=1)"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "It is set up for a graphics card, the kind built for video games, though a laptop works more slowly. It downloads the plays from the internet. Optionally, it can start from OpenAI's GPT-2, fetched from Hugging Face, a public sharing site.",
+      "focus": [
+        "practice"
+      ],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            82,
+            85
+          ],
+          "anchor": "--device=cpu"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: nano GPT turns text into numbers, practices guessing the next letter thousands of times, and then writes new text in the same style. Its author now recommends a newer cousin, nano chat.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            9,
+            9
+          ],
+          "anchor": "nanoGPT has a new and improved cousin"
+        }
+      ]
+    }
   ]
 }
