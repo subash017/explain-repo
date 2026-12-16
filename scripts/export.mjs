@@ -4,13 +4,15 @@
 //   node export.mjs explain-repo/index.html [--format landscape|vertical|both]
 //        [--out explain-repo/tour.mp4] [--gif] [--chrome /path/to/chrome]
 //
-// Needs Playwright (npm i -D playwright-core is enough if Chrome is installed) and ffmpeg.
+// Needs Playwright and ffmpeg. Playwright is looked for next to the skill, then in the current
+// folder, then in the skill's own tools folder (see exportToolsDir()).
 // The page is stepped frame by frame (window.__tour.seek), so the result does not depend on
 // how fast this computer is. Each scene's recorded voice is mixed in at its start time.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { parseArgs } from './story.mjs';
 
@@ -56,6 +58,31 @@ export function overLimit(timeline) {
   return seconds > MAX_SECONDS ? seconds : 0;
 }
 
+function canWrite(dir) {
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return true; }
+  catch { return false; }
+}
+
+// Where `npm install --prefix` puts Playwright for this skill: same rule as voice.mjs voiceDir().
+export function exportToolsDir() {
+  const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.export');
+  if (canWrite(skill)) return skill;
+  return path.join(os.homedir(), '.cache', 'explain-repo', 'export');
+}
+
+async function loadPlaywright() {
+  for (const name of ['playwright-core', 'playwright']) {
+    try { return await import(name); } catch {} // next to the skill
+  }
+  for (const dir of [process.cwd(), exportToolsDir()]) {
+    const req = createRequire(path.join(dir, 'noop.js'));
+    for (const name of ['playwright-core', 'playwright']) {
+      try { return req(name); } catch {}
+    }
+  }
+  return null;
+}
+
 function readData(html) {
   const m = /<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(fs.readFileSync(html, 'utf8'));
   if (!m) die(`${html} is not a page made by render.mjs`);
@@ -83,11 +110,11 @@ async function main() {
     die(`no recorded voice for scene(s) ${missing.join(', ') || '(none)'} — run voice.mjs and render.mjs first (explain-repo will not make a silent video)`);
   }
 
-  let pw;
-  for (const name of ['playwright-core', 'playwright']) {
-    try { pw = await import(name); break; } catch {}
+  const pw = await loadPlaywright();
+  if (!pw) {
+    die(`Playwright is needed for video. Install it once with: npm install --prefix "${exportToolsDir()}" playwright-core\n`
+      + '      It uses your installed Google Chrome. No Chrome? Also run: npx playwright install chromium');
   }
-  if (!pw) die('Playwright is not installed. Run: npm i -D playwright-core (Chrome must be installed) or npm i -D playwright && npx playwright install chromium');
   const chromium = pw.chromium || pw.default?.chromium;
   const chromeGuess = [
     args.chrome, process.env.CHROME_PATH,

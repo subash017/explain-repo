@@ -88,3 +88,17 @@ test('export runs when the skill folder is reached through a symlink', () => {
   assert.equal(r.status, 1, r.stderr + r.stdout);
   assert.match(r.stderr + r.stdout, /will not make a silent video/);
 });
+
+test('without Playwright, export says how to install it into its own tools folder', () => {
+  // a copy of the skill with no node_modules anywhere above it, run from a folder with none either
+  const skill = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-'));
+  fs.cpSync(scripts, path.join(skill, 'scripts'), { recursive: true });
+  const voice = { voice: 'af_heart', scenes: {} };
+  for (const s of load().scenes) voice.scenes[s.id] = { hash: narrationHash('af_heart', s.narration), duration: 3, mp3: 'SUQzBAAAAAAAI1RTU0U=', words: wordTimings(s.narration, 3) };
+  const html = renderFixtureToFile(voice);
+  const r = spawnSync('node', [path.join(skill, 'scripts', 'export.mjs'), html], { encoding: 'utf8', cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'cwd-')), env: { ...process.env, NODE_PATH: '' } });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  const dir = path.join(skill, '.export');
+  assert.ok((r.stderr + r.stdout).includes(`Playwright is needed for video. Install it once with: npm install --prefix "${dir}" playwright-core`), r.stderr + r.stdout);
+  assert.match(r.stderr + r.stdout, /npx playwright install chromium/);
+});
