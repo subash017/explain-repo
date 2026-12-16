@@ -503,18 +503,31 @@ function setMode() {
 // ---------------- playback (live) ----------------
 let cur = 0, local = 0, playing = false, muted = false, phase = 'scene', gap = 0, shownAt = performance.now(), started = false, done = false;
 let media = null, utter = null, speechDone = true;
-const audioEls = {};
+// One <audio> element for the whole tour: iPhones only let a page play sound from an element
+// that was first started by a tap, so the Play tap starts this one and later scenes swap its src.
+const player = new Audio(); player.preload = 'auto';
+const srcs = {}, broken = {};
+let unlocked = false;
 function audioFor(i) {
   const id = D.scenes[i] && D.scenes[i].id;
-  if (RECORD || !id || !D.audio[id]) return null;
-  if (!audioEls[id]) {
+  if (RECORD || !id || !D.audio[id] || broken[id]) return null;
+  if (!srcs[id]) {
     const bin = atob(D.audio[id]); const u8 = new Uint8Array(bin.length);
     for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
-    const a = new Audio(URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })));
-    a.preload = 'auto'; a.addEventListener('error', () => { a.broken = true; });
-    audioEls[id] = a;
+    srcs[id] = URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' }));
   }
-  const a = audioEls[id]; return a.broken ? null : a;
+  return srcs[id];
+}
+// Called inside the Play tap: if this scene has no recorded voice, start and stop the player once
+// (muted) so it is allowed to play later scenes on its own.
+function unlock() {
+  if (unlocked || RECORD) return; unlocked = true;
+  if (audioFor(cur)) return; // startMedia() plays it right away, inside the same tap
+  let u = null; for (let j = 0; j < N && !u; j++) u = audioFor(j);
+  if (!u) return;
+  player.src = u; player.muted = true;
+  const p = player.play(); if (p && p.catch) p.catch(() => {});
+  player.pause();
 }
 function pickVoice() {
   const vs = speechSynthesis.getVoices().filter((v) => /^en(-|_|$)/i.test(v.lang));
@@ -533,19 +546,22 @@ function stopSpeech() { if (utter) { utter = null; try { speechSynthesis.cancel(
 function startMedia() {
   stopMedia();
   if (RECORD) return;
-  const a = audioFor(cur);
-  if (a) {
-    media = { a }; a.muted = muted;
+  const src = audioFor(cur), id = D.scenes[cur].id;
+  if (src) {
+    const a = player, m = { a, id, wall: local, started: false };
+    media = m; a.muted = muted;
+    if (a.getAttribute('src') !== src) a.src = src;
     try { a.currentTime = Math.min(local, TL[cur].duration); } catch (_) {}
     const p = a.play();
-    if (p && p.catch) p.catch(() => { if (media && media.a === a) { a.broken = true; media = null; speakFrom(local); } });
+    if (p && p.then) p.then(() => { m.started = true; }, () => { if (media === m) { broken[id] = true; media = null; speakFrom(local); } });
+    else m.started = true;
   } else speakFrom(local);
 }
-function stopMedia() { if (media) media.a.pause(); media = null; stopSpeech(); }
+function stopMedia() { const m = media; media = null; if (m) m.a.pause(); stopSpeech(); }
 function show(i) {
   cur = clamp(i, 0, N - 1); local = 0; phase = 'scene'; gap = 0; shownAt = performance.now();
   if (playing) startMedia(); else stopMedia();
-  audioFor(cur + 1);
+  audioFor(cur + 1); // decode the next scene's sound ahead of time
 }
 function setPlaying(p) {
   playing = p;
@@ -557,6 +573,7 @@ function play() {
   if (RECORD) { recStart = performance.now() - recT * 1000; return; }
   leaveCovers();
   if (done) { done = false; window.__tourDone = false; show(0); }
+  unlock();
   setPlaying(true);
   if (phase === 'scene') startMedia();
   history.replaceState(null, '', `#scene-${cur + 1}`);
@@ -577,7 +594,7 @@ function finish() {
 }
 function toggleMute() {
   muted = !muted;
-  Object.values(audioEls).forEach((a) => { a.muted = muted; });
+  player.muted = muted;
   if (muted) stopSpeech(); else if (playing && phase === 'scene' && !media) speakFrom(local);
   $('mute').innerHTML = muted ? ICON.muted : ICON.sound;
   $('mute').setAttribute('aria-label', muted ? 'Unmute (m)' : 'Mute (m)');
@@ -595,9 +612,11 @@ function tick(now) {
     const d = TL[cur].duration;
     if (playing && phase === 'scene') {
       if (media) {
-        const a = media.a;
+        const a = media.a; media.wall += dt;
         local = Math.max(local, a.currentTime);
-        if (a.ended) { phase = 'gap'; gap = PAUSE; local = Math.max(local, d); media = null; }
+        if (a.error) { broken[media.id] = true; media = null; speakFrom(local); } // bad sound: carry on with the built-in voice
+        else if (a.ended || media.wall >= d + 6) { phase = 'gap'; gap = PAUSE; local = Math.max(local, d); a.pause(); media = null; } // finished, or stuck
+        else if (media.started && a.paused) { media = null; setPlaying(false); stopSpeech(); } // paused from outside (headphones, lock screen)
       } else {
         local += dt;
         if (local >= d && (speechDone || local >= d + 6)) { phase = 'gap'; gap = PAUSE; stopSpeech(); }
