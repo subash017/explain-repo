@@ -1,98 +1,157 @@
 #!/usr/bin/env node
-// Record a rendered tour as a video you can post (MP4, optional GIF).
+// Record a rendered tour as videos with sound: a 16:9 MP4 and a 9:16 MP4 (and optionally a GIF).
 //
-//   node export.mjs explain-repo/index.html [--out explain-repo/tour.mp4]
-//        [--speed 1.6] [--size 1280x720] [--gif] [--chrome /path/to/chrome]
+//   node export.mjs explain-repo/index.html [--format landscape|vertical|both]
+//        [--out explain-repo/tour.mp4] [--gif] [--chrome /path/to/chrome]
 //
 // Needs Playwright (npm i -D playwright-core is enough if Chrome is installed) and ffmpeg.
-// The video is silent: narration is shown as highlighted captions on screen.
+// The page is stepped frame by frame (window.__tour.seek), so the result does not depend on
+// how fast this computer is. Each scene's recorded voice is mixed in at its start time.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { spawn, spawnSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { parseArgs } from './story.mjs';
 
-const args = parseArgs(process.argv.slice(2));
-const html = path.resolve(args._[0] || 'explain-repo/index.html');
-if (!fs.existsSync(html)) die(`not found: ${html} — run render.mjs first`);
-const outPath = path.resolve(args.out || path.join(path.dirname(html), 'tour.mp4'));
-const speed = parseFloat(args.speed || '1.6');
-const [w, h] = String(args.size || '1280x720').split('x').map(Number);
+const FPS = 30;
+const TAIL = 0.8; // seconds of picture after the last word
+const MAX_SECONDS = 135;
+const FORMATS = {
+  landscape: { suffix: '', viewport: { width: 1440, height: 810 }, scale: 1.3333, query: '?record', size: '1920x1080' },
+  vertical: { suffix: '-vertical', viewport: { width: 540, height: 960 }, scale: 2, query: '?record&layout=vertical', size: '1080x1920' },
+};
+
+// ffmpeg arguments that lay every scene's MP3 at its start time and mix them into one 24 kHz mono WAV.
+export function audioMixArgs(timeline, mp3Paths, outWav) {
+  const items = timeline.filter((t) => mp3Paths[t.id]);
+  const args = [];
+  for (const t of items) args.push('-i', mp3Paths[t.id]);
+  const delays = items.map((t, i) => { const ms = Math.round(t.start * 1000); return `[${i}:a]adelay=${ms}|${ms}[a${i}]`; });
+  const last = timeline[timeline.length - 1];
+  const total = last && Number.isFinite(last.duration) ? last.start + last.duration + TAIL : 0;
+  // pad with silence so the sound is never shorter than the picture (-shortest would cut the video)
+  const tail = total ? `,apad=whole_dur=${total.toFixed(3)}` : '';
+  const mix = `${items.map((_, i) => `[a${i}]`).join('')}amix=inputs=${items.length}:normalize=0${tail}[m]`;
+  return [...args, '-filter_complex', [...delays, mix].join(';'), '-map', '[m]', '-ar', '24000', '-ac', '1', outWav];
+}
+
+export function longestScene(timeline) {
+  return timeline.reduce((a, b) => (b.duration > a.duration ? b : a), timeline[0]);
+}
+
+export function totalFrames(timeline) {
+  const last = timeline[timeline.length - 1];
+  return Math.ceil(FPS * (last.start + last.duration + TAIL));
+}
 
 function die(msg) { console.error(`ERROR ${msg}`); process.exit(1); }
 
-let pw;
-for (const name of ['playwright', 'playwright-core']) {
-  try { pw = await import(name); break; } catch {}
+function readData(html) {
+  const m = /<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(fs.readFileSync(html, 'utf8'));
+  if (!m) die(`${html} is not a page made by render.mjs`);
+  return JSON.parse(m[1]);
 }
-if (!pw) die('Playwright is not installed. Run: npm i -D playwright && npx playwright install chromium');
-const chromium = pw.chromium || pw.default?.chromium;
 
-const chromeGuess = [
-  args.chrome,
-  process.env.CHROME_PATH,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-].filter(Boolean).find((p) => fs.existsSync(p));
-
-const ff = spawnSync('ffmpeg', ['-version']);
-if (ff.error) die('ffmpeg is required to encode the video (brew install ffmpeg / apt install ffmpeg / winget install ffmpeg)');
-
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'explain-repo-'));
-let browser;
-try {
-  browser = await chromium.launch(chromeGuess ? { executablePath: chromeGuess } : {});
-} catch (e) {
-  die(`could not start a browser (${e.message.split('\n')[0]}). Try: npx playwright install chromium, or pass --chrome <path>`);
+function runFfmpeg(a) {
+  const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...a], { stdio: 'inherit' });
+  if (r.status) die('ffmpeg failed');
 }
-const page = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage();
-await page.goto(`${pathToFileURL(html).href}?mute&record&speed=${speed}`);
-await page.waitForTimeout(1500); // let the map draw itself in
 
-// Chrome's screencast pushes a frame whenever the page repaints, with a timestamp.
-const cdp = await page.context().newCDPSession(page);
-const frames = [];
-cdp.on('Page.screencastFrame', async ({ data, metadata, sessionId }) => {
-  const file = path.join(tmp, `f${String(frames.length).padStart(6, '0')}.jpg`);
-  fs.writeFileSync(file, Buffer.from(data, 'base64'));
-  frames.push({ file, t: metadata.timestamp });
-  try { await cdp.send('Page.screencastFrameAck', { sessionId }); } catch {}
-});
-await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: w, maxHeight: h, everyNthFrame: 1 });
-const t0 = Date.now();
-await page.evaluate(() => window.__tour.go(0, false) || document.getElementById('play').click());
-process.stdout.write(`Recording ${path.basename(html)} at ${speed}x `);
-const scenes = await page.evaluate(() => window.__tour.scenes);
-let last = -1;
-while (!(await page.evaluate(() => window.__tourDone === true))) {
-  const cur = await page.evaluate(() => window.__tour.cur);
-  if (cur !== last) { process.stdout.write(`${cur + 1}/${scenes} `); last = cur; }
-  if (Date.now() - t0 > 20 * 60 * 1000) die('timed out after 20 minutes');
-  await page.waitForTimeout(400);
-}
-await page.waitForTimeout(1500); // hold the final frame
-await cdp.send('Page.stopScreencast');
-await browser.close();
-if (frames.length < 2) die('no frames captured');
-const seconds = frames[frames.length - 1].t - frames[0].t + 1.5;
-console.log(`\nCaptured ${frames.length} frames, ~${Math.round(seconds)}s`);
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const html = path.resolve(args._[0] || 'explain-repo/index.html');
+  if (!fs.existsSync(html)) die(`not found: ${html} — run render.mjs first`);
+  const outPath = path.resolve(args.out || path.join(path.dirname(html), 'tour.mp4'));
+  const format = args.format === true ? 'both' : (args.format || 'both');
+  if (!['landscape', 'vertical', 'both'].includes(format)) die('--format must be landscape, vertical or both');
+  const formats = format === 'both' ? ['landscape', 'vertical'] : [format];
 
-// variable frame timing -> ffmpeg concat list with per-frame durations
-const list = frames.map((f, i) => {
-  const dur = i + 1 < frames.length ? Math.max(0.001, frames[i + 1].t - f.t) : 1.5;
-  return `file '${f.file.replace(/'/g, "'\\''")}'\nduration ${dur.toFixed(4)}`;
-}).join('\n') + `\nfile '${frames[frames.length - 1].file}'\n`;
-fs.writeFileSync(path.join(tmp, 'list.txt'), list);
-const run = (a) => { const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...a], { stdio: 'inherit' }); if (r.status) die('ffmpeg failed'); };
-run(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt'), '-vf', `fps=30,scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x1c2624`,
-  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outPath]);
-console.log(`Wrote ${path.relative(process.cwd(), outPath)}`);
-if (seconds > 140) console.log(`Note: X allows 2:20 for most accounts. Try --speed ${(speed * seconds / 135).toFixed(1)} to fit.`);
-if (args.gif) {
-  const gif = outPath.replace(/\.mp4$/, '.gif');
-  run(['-i', outPath, '-vf', `fps=8,scale=${Math.min(w, 960)}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif]);
-  console.log(`Wrote ${path.relative(process.cwd(), gif)}`);
+  const data = readData(html);
+  const tl = data.timeline || [];
+  const missing = tl.filter((t) => !t.audio || !data.audio?.[t.id]).map((t) => t.id);
+  if (!tl.length || missing.length) {
+    die(`no recorded voice for scene(s) ${missing.join(', ') || '(none)'} — run voice.mjs and render.mjs first (explain-repo will not make a silent video)`);
+  }
+
+  let pw;
+  for (const name of ['playwright-core', 'playwright']) {
+    try { pw = await import(name); break; } catch {}
+  }
+  if (!pw) die('Playwright is not installed. Run: npm i -D playwright-core (Chrome must be installed) or npm i -D playwright && npx playwright install chromium');
+  const chromium = pw.chromium || pw.default?.chromium;
+  const chromeGuess = [
+    args.chrome, process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  ].filter(Boolean).find((p) => fs.existsSync(p));
+  if (spawnSync('ffmpeg', ['-version']).error) die('ffmpeg is required to encode the video (brew install ffmpeg / apt install ffmpeg / winget install ffmpeg)');
+
+  const total = tl[tl.length - 1].start + tl[tl.length - 1].duration;
+  if (total > MAX_SECONDS) {
+    const l = longestScene(tl);
+    const title = (data.scenes.find((s) => s.id === l.id) || {}).title || l.id;
+    console.log(`warn  the tour is ${Math.round(total)}s, over the ${MAX_SECONDS}s limit for most platforms. Longest scene: "${title}" (${l.id}, ${l.duration.toFixed(1)}s) — shorten its narration.`);
+  }
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'explain-repo-'));
+  try {
+    // the sound: each scene's MP3 written out, then mixed once for both formats
+    const mp3s = {};
+    for (const t of tl) { mp3s[t.id] = path.join(tmp, `${t.id}.mp3`); fs.writeFileSync(mp3s[t.id], Buffer.from(data.audio[t.id], 'base64')); }
+    const wav = path.join(tmp, 'mix.wav');
+    runFfmpeg([...audioMixArgs(tl, mp3s, wav)]);
+
+    let browser;
+    try { browser = await chromium.launch(chromeGuess ? { executablePath: chromeGuess } : {}); }
+    catch (e) { die(`could not start a browser (${e.message.split('\n')[0]}). Try: npx playwright install chromium, or pass --chrome <path>`); }
+
+    const frames = totalFrames(tl);
+    const base = outPath.replace(/\.mp4$/i, '');
+    const written = {};
+    for (const name of formats) {
+      const f = FORMATS[name];
+      const file = `${base}${f.suffix}.mp4`;
+      const silent = path.join(tmp, `${name}-video.mp4`);
+      const ctx = await browser.newContext({ viewport: f.viewport, deviceScaleFactor: f.scale });
+      const page = await ctx.newPage();
+      await page.goto(`${pathToFileURL(html).href}${f.query}`);
+      await page.waitForFunction(() => window.__tourReady === true, null, { timeout: 30000 });
+
+      const enc = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+        '-vf', `scale=${f.size.replace('x', ':')}:flags=lanczos`,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+      const closed = new Promise((res) => enc.on('close', res));
+      enc.stdin.on('error', () => {});
+      process.stdout.write(`Recording ${name} (${frames} frames) `);
+      for (let k = 0; k < frames; k++) {
+        await page.evaluate((t) => window.__tour.seek(t), k / FPS);
+        const jpg = await page.screenshot({ type: 'jpeg', quality: 90 });
+        if (!enc.stdin.write(jpg)) await new Promise((res) => enc.stdin.once('drain', res));
+        if (k % 150 === 0) process.stdout.write('.');
+      }
+      enc.stdin.end();
+      if ((await closed) !== 0) die('ffmpeg failed while encoding the picture');
+      await ctx.close();
+      console.log(' done');
+
+      runFfmpeg(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file]);
+      written[name] = file;
+      console.log(`Wrote ${path.relative(process.cwd(), file)}`);
+    }
+    await browser.close();
+
+    if (args.gif) {
+      const src = written.landscape || written.vertical;
+      const gif = `${base}.gif`;
+      runFfmpeg(['-t', '12', '-i', src, '-vf', `fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-an', gif]);
+      console.log(`Wrote ${path.relative(process.cwd(), gif)}`);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
-fs.rmSync(tmp, { recursive: true, force: true });
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
