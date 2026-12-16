@@ -75,6 +75,7 @@ Each good example passes the jargon check and is 20–50 words.
 
 **parts**
 
+- In the parts scene, name each part in focus order, using a word from its label.
 - Good: "Three parts do the work. The cleanup step turns the plays into numbers a computer
   can count. The practice step reads those numbers over and over, getting better at
   guessing what comes next. The writing step uses that practice to write new text."

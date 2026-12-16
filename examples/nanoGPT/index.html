@@ -229,6 +229,13 @@ function wordTimings(text, durationSec) {
   });
 }
 
+// The word that marks a part's moment in the parts scene: the longest word of its label,
+// lower-cased, letters and digits only. The page lights the part when a narration word starts with it.
+function partKey(label) {
+  return String(label || '').split(/\s+/).map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))
+    .sort((a, b) => b.length - a.length)[0] || '';
+}
+
 function wordCount(text) {
   return String(text).trim().split(/\s+/).filter(Boolean).length;
 }
@@ -294,7 +301,7 @@ function timelineLength(tl) {
 }
 
 </script>
-<script type="application/json" id="data">{"repo":{"name":"nanoGPT","tagline":"A small, readable version of the technology behind ChatGPT."},"components":[{"id":"cleanup","label":"Prep","icon":"🔢","plain":"Turns letters into numbers, because the brain only works with numbers.","kind":"core"},{"id":"practice","label":"Practice","icon":"🏋️","plain":"Reads the numbers over and over, getting better at guessing.","kind":"core"},{"id":"brain","label":"The brain","icon":"🧠","plain":"Millions of tiny number settings, its dials, that decide each guess.","kind":"core"},{"id":"writing","label":"Writing","icon":"✍️","plain":"Uses the tuned brain to write new text, one letter at a time.","kind":"core"}],"edges":[{"id":"e_numbers","from":"cleanup","to":"practice","label":"numbers"},{"id":"e_tunes","from":"practice","to":"brain","label":"tunes"},{"id":"e_asks","from":"writing","to":"brain","label":"asks"}],"relies_on":[{"icon":"🎮","label":"Graphics card","plain":"Set up for a gaming-style graphics chip; a laptop works, slower."},{"icon":"📜","label":"Shakespeare text","plain":"Downloaded from the internet the first time the cleanup runs."},{"icon":"🤗","label":"GPT-2 (optional)","plain":"Can start from OpenAI's GPT-2, fetched from Hugging Face."}],"scenes":[{"id":"s1","kind":"what","title":"What nano GPT is","narration":"GPT is the kind of technology behind ChatGPT, and nano GPT is a much smaller version. Its instructions fit on a few pages, so a team can see how such tools learn to write. The example teaches it Shakespeare; you can swap in other text.","focus":[],"flow":[]},{"id":"s2","kind":"parts","title":"Four parts","narration":"Prep turns letters into numbers, because the brain only works with numbers. The brain is millions of tiny number settings, its dials, that decide each guess. Practice tunes those dials. Writing asks the tuned brain for new text.","focus":["cleanup","practice","brain","writing"],"flow":["e_numbers","e_tunes","e_asks"]},{"id":"s3","kind":"example","title":"Step one: letters become numbers","narration":"Take the shipped example. Prep downloads about a million letters of Shakespeare and gives each of the sixty five different characters a number, like a secret code. It keeps one tenth aside as a test.","focus":["cleanup"],"flow":["e_numbers"]},{"id":"s4","kind":"example","title":"Step two: practice guessing","narration":"Practice shows the brain stretches of the plays and asks it to guess each next letter. After every guess, the dials are nudged so the right letter becomes more likely. Every two hundred fifty rounds it takes the test and keeps its best copy.","focus":["practice","brain"],"flow":["e_tunes"]},{"id":"s5","kind":"example","title":"Step three: new Shakespeare","narration":"Writing starts from a blank line, asks the brain which letter likely comes next, and adds one, with a bit of randomness so it doesn't repeat itself. Because it learned which letters tend to follow which, the result sounds like Shakespeare.","focus":["writing","brain"],"flow":["e_asks"]},{"id":"s6","kind":"relies_on","title":"What it relies on","narration":"It is set up for a graphics card, the kind built for video games; a laptop works, slower. It downloads the plays from the internet. Optionally, it can start from OpenAI's GPT-2, fetched from Hugging Face, a public sharing site.","focus":["practice"],"flow":[]},{"id":"s7","kind":"recap","title":"In one sentence","narration":"In one sentence: nano GPT turns text into numbers, practices guessing the next letter thousands of times, then writes in the same style. Its author, Andrej Karpathy, now calls it old and points to a newer project.","focus":[],"flow":[]}],"layout":{"ranks":[["cleanup"],["practice","writing"],["brain"]],"order":{"cleanup":0,"practice":0,"writing":1,"brain":0}},"timeline":[{"id":"s1","start":0,"duration":19.565,"audio":false},{"id":"s2","start":20.365,"duration":16.522,"audio":false},{"id":"s3","start":37.687,"duration":15.217,"audio":false},{"id":"s4","start":53.704,"duration":19.13,"audio":false},{"id":"s5","start":73.634,"duration":17.826,"audio":false},{"id":"s6","start":92.26,"duration":17.391,"audio":false},{"id":"s7","start":110.451,"duration":16.087,"audio":false}],"audio":{},"words":{}}</script>
+<script type="application/json" id="data">{"repo":{"name":"nanoGPT","tagline":"A small, readable version of the technology behind ChatGPT."},"components":[{"id":"cleanup","label":"Prep","icon":"🔢","plain":"Turns letters into numbers, because the brain only works with numbers.","kind":"core"},{"id":"practice","label":"Practice","icon":"🏋️","plain":"Reads the numbers over and over, getting better at guessing.","kind":"core"},{"id":"brain","label":"The brain","icon":"🧠","plain":"Millions of tiny number settings, its dials, that decide each guess.","kind":"core"},{"id":"writing","label":"Writing","icon":"✍️","plain":"Uses the tuned brain to write new text, one letter at a time.","kind":"core"}],"edges":[{"id":"e_numbers","from":"cleanup","to":"practice","label":"numbers"},{"id":"e_tunes","from":"practice","to":"brain","label":"tunes"},{"id":"e_asks","from":"writing","to":"brain","label":"asks"}],"relies_on":[{"icon":"🎮","label":"Graphics card","plain":"Set up for a gaming-style graphics chip; a laptop works, slower."},{"icon":"📜","label":"Shakespeare text","plain":"Downloaded from the internet the first time Prep runs."},{"icon":"🤗","label":"GPT-2 (optional)","plain":"Can start from OpenAI's GPT-2, fetched from Hugging Face."}],"scenes":[{"id":"s1","kind":"what","title":"What nano GPT is","narration":"GPT is the kind of technology behind ChatGPT, and nano GPT is a much smaller version. Its instructions fit on a few pages, so a team can see how such tools learn to write. The example teaches it Shakespeare; you can swap in other text.","focus":[],"flow":[]},{"id":"s2","kind":"parts","title":"Four parts","narration":"Prep turns letters into numbers, because the brain only works with numbers. The brain is millions of tiny number settings, its dials, that decide each guess. Practice tunes those dials. Writing asks the tuned brain for new text.","focus":["cleanup","brain","practice","writing"],"flow":["e_numbers","e_tunes","e_asks"]},{"id":"s3","kind":"example","title":"Step one: letters become numbers","narration":"Take the shipped example. Prep downloads about a million letters of Shakespeare and gives each of the sixty five different characters a number, like a secret code. It keeps one tenth aside as a test.","focus":["cleanup"],"flow":["e_numbers"]},{"id":"s4","kind":"example","title":"Step two: practice guessing","narration":"Practice shows the brain stretches of the plays and has it guess each next letter. After each round of guesses, the dials are nudged so the right letter becomes more likely. Every two hundred fifty rounds it takes the test, keeping its best copy.","focus":["practice","brain"],"flow":["e_tunes"]},{"id":"s5","kind":"example","title":"Step three: new Shakespeare","narration":"Writing starts from a blank line, asks the brain which letter likely comes next, and adds one, with a bit of randomness so it doesn't repeat itself. Because it learned which letters tend to follow which, the result sounds like Shakespeare.","focus":["writing","brain"],"flow":["e_asks"]},{"id":"s6","kind":"relies_on","title":"What it relies on","narration":"It is set up for a graphics card, the kind built for video games; a laptop works, slower. It downloads the plays from the internet. Optionally, it can start from OpenAI's GPT-2, fetched from Hugging Face, a public sharing site.","focus":["practice"],"flow":[]},{"id":"s7","kind":"recap","title":"In one sentence","narration":"In one sentence: nano GPT turns text into numbers, practices guessing the next letter thousands of times, then writes in the same style. Its author, Andrej Karpathy, now calls it old and points to a newer project.","focus":[],"flow":[]}],"layout":{"ranks":[["cleanup"],["practice","writing"],["brain"]],"order":{"cleanup":0,"practice":0,"writing":1,"brain":0}},"timeline":[{"id":"s1","start":0,"duration":19.565,"audio":false},{"id":"s2","start":20.365,"duration":16.522,"audio":false},{"id":"s3","start":37.687,"duration":15.217,"audio":false},{"id":"s4","start":53.704,"duration":19.13,"audio":false},{"id":"s5","start":73.634,"duration":17.826,"audio":false},{"id":"s6","start":92.26,"duration":17.391,"audio":false},{"id":"s7","start":110.451,"duration":16.087,"audio":false}],"audio":{},"words":{}}</script>
 <script>
 (() => {
 'use strict';
@@ -450,7 +457,7 @@ const PARTS = D.scenes.map((s, i) => {
   const ids = s.focus.filter((id) => comp[id]); const ws = WORDS[i].map((w) => norm(w.w)); const d = TL[i].duration;
   let from = 0, ok = true;
   const found = ids.map((id) => {
-    const key = comp[id].label.split(/\s+/).map(norm).sort((a, b) => b.length - a.length)[0] || '';
+    const key = partKey(comp[id].label);
     const at = key.length > 2 ? ws.findIndex((w, j) => j >= from && w.startsWith(key)) : -1;
     if (at < 0) { ok = false; return null; }
     from = at + 1; return { id, t: Math.max(0, WORDS[i][at].t - 0.25) };
@@ -590,18 +597,31 @@ function setMode() {
 // ---------------- playback (live) ----------------
 let cur = 0, local = 0, playing = false, muted = false, phase = 'scene', gap = 0, shownAt = performance.now(), started = false, done = false;
 let media = null, utter = null, speechDone = true;
-const audioEls = {};
+// One <audio> element for the whole tour: iPhones only let a page play sound from an element
+// that was first started by a tap, so the Play tap starts this one and later scenes swap its src.
+const player = new Audio(); player.preload = 'auto';
+const srcs = {}, broken = {};
+let unlocked = false;
 function audioFor(i) {
   const id = D.scenes[i] && D.scenes[i].id;
-  if (RECORD || !id || !D.audio[id]) return null;
-  if (!audioEls[id]) {
+  if (RECORD || !id || !D.audio[id] || broken[id]) return null;
+  if (!srcs[id]) {
     const bin = atob(D.audio[id]); const u8 = new Uint8Array(bin.length);
     for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
-    const a = new Audio(URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })));
-    a.preload = 'auto'; a.addEventListener('error', () => { a.broken = true; });
-    audioEls[id] = a;
+    srcs[id] = URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' }));
   }
-  const a = audioEls[id]; return a.broken ? null : a;
+  return srcs[id];
+}
+// Called inside the Play tap: if this scene has no recorded voice, start and stop the player once
+// (muted) so it is allowed to play later scenes on its own.
+function unlock() {
+  if (unlocked || RECORD) return; unlocked = true;
+  if (audioFor(cur)) return; // startMedia() plays it right away, inside the same tap
+  let u = null; for (let j = 0; j < N && !u; j++) u = audioFor(j);
+  if (!u) return;
+  player.src = u; player.muted = true;
+  const p = player.play(); if (p && p.catch) p.catch(() => {});
+  player.pause();
 }
 function pickVoice() {
   const vs = speechSynthesis.getVoices().filter((v) => /^en(-|_|$)/i.test(v.lang));
@@ -620,19 +640,22 @@ function stopSpeech() { if (utter) { utter = null; try { speechSynthesis.cancel(
 function startMedia() {
   stopMedia();
   if (RECORD) return;
-  const a = audioFor(cur);
-  if (a) {
-    media = { a }; a.muted = muted;
+  const src = audioFor(cur), id = D.scenes[cur].id;
+  if (src) {
+    const a = player, m = { a, id, wall: local, started: false };
+    media = m; a.muted = muted;
+    if (a.getAttribute('src') !== src) a.src = src;
     try { a.currentTime = Math.min(local, TL[cur].duration); } catch (_) {}
     const p = a.play();
-    if (p && p.catch) p.catch(() => { if (media && media.a === a) { a.broken = true; media = null; speakFrom(local); } });
+    if (p && p.then) p.then(() => { m.started = true; }, () => { if (media === m) { broken[id] = true; media = null; speakFrom(local); } });
+    else m.started = true;
   } else speakFrom(local);
 }
-function stopMedia() { if (media) media.a.pause(); media = null; stopSpeech(); }
+function stopMedia() { const m = media; media = null; if (m) m.a.pause(); stopSpeech(); }
 function show(i) {
   cur = clamp(i, 0, N - 1); local = 0; phase = 'scene'; gap = 0; shownAt = performance.now();
   if (playing) startMedia(); else stopMedia();
-  audioFor(cur + 1);
+  audioFor(cur + 1); // decode the next scene's sound ahead of time
 }
 function setPlaying(p) {
   playing = p;
@@ -644,6 +667,7 @@ function play() {
   if (RECORD) { recStart = performance.now() - recT * 1000; return; }
   leaveCovers();
   if (done) { done = false; window.__tourDone = false; show(0); }
+  unlock();
   setPlaying(true);
   if (phase === 'scene') startMedia();
   history.replaceState(null, '', `#scene-${cur + 1}`);
@@ -664,7 +688,7 @@ function finish() {
 }
 function toggleMute() {
   muted = !muted;
-  Object.values(audioEls).forEach((a) => { a.muted = muted; });
+  player.muted = muted;
   if (muted) stopSpeech(); else if (playing && phase === 'scene' && !media) speakFrom(local);
   $('mute').innerHTML = muted ? ICON.muted : ICON.sound;
   $('mute').setAttribute('aria-label', muted ? 'Unmute (m)' : 'Mute (m)');
@@ -682,9 +706,11 @@ function tick(now) {
     const d = TL[cur].duration;
     if (playing && phase === 'scene') {
       if (media) {
-        const a = media.a;
+        const a = media.a; media.wall += dt;
         local = Math.max(local, a.currentTime);
-        if (a.ended) { phase = 'gap'; gap = PAUSE; local = Math.max(local, d); media = null; }
+        if (a.error) { broken[media.id] = true; media = null; speakFrom(local); } // bad sound: carry on with the built-in voice
+        else if (a.ended || media.wall >= d + 6) { phase = 'gap'; gap = PAUSE; local = Math.max(local, d); a.pause(); media = null; } // finished, or stuck
+        else if (media.started && a.paused) { media = null; setPlaying(false); stopSpeech(); } // paused from outside (headphones, lock screen)
       } else {
         local += dt;
         if (local >= d && (speechDone || local >= d + 6)) { phase = 'gap'; gap = PAUSE; stopSpeech(); }

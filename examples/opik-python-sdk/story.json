@@ -93,14 +93,6 @@
             31
           ],
           "anchor": "https://www.comet.com/opik/api/"
-        },
-        {
-          "file": "sdks/python/src/opik/config.py",
-          "lines": [
-            30,
-            31
-          ],
-          "anchor": "http://localhost:5173/api/"
         }
       ]
     },

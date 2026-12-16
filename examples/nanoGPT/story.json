@@ -87,7 +87,7 @@
     {
       "icon": "📜",
       "label": "Shakespeare text",
-      "plain": "Downloaded from the internet the first time the cleanup runs.",
+      "plain": "Downloaded from the internet the first time Prep runs.",
       "evidence": [
         {
           "file": "data/shakespeare_char/prepare.py",
@@ -148,8 +148,8 @@
       "narration": "Prep turns letters into numbers, because the brain only works with numbers. The brain is millions of tiny number settings, its dials, that decide each guess. Practice tunes those dials. Writing asks the tuned brain for new text.",
       "focus": [
         "cleanup",
-        "practice",
         "brain",
+        "practice",
         "writing"
       ],
       "flow": [
@@ -194,7 +194,7 @@
       "id": "s4",
       "kind": "example",
       "title": "Step two: practice guessing",
-      "narration": "Practice shows the brain stretches of the plays and asks it to guess each next letter. After every guess, the dials are nudged so the right letter becomes more likely. Every two hundred fifty rounds it takes the test and keeps its best copy.",
+      "narration": "Practice shows the brain stretches of the plays and has it guess each next letter. After each round of guesses, the dials are nudged so the right letter becomes more likely. Every two hundred fifty rounds it takes the test, keeping its best copy.",
       "focus": [
         "practice",
         "brain"
