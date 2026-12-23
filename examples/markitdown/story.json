@@ -1,0 +1,282 @@
+{
+  "repo": {
+    "name": "MarkItDown",
+    "url": "https://github.com/microsoft/markitdown",
+    "ref": "3ad018d01cdd2227f8e0942c18b199df547503b5",
+    "tagline": "Turns office files into simple text that AI tools can read."
+  },
+  "components": [
+    {
+      "id": "door",
+      "label": "Front door",
+      "icon": "🚪",
+      "plain": "Takes in a file or a web address.",
+      "files": [
+        "packages/markitdown/src/markitdown/__main__.py",
+        "packages/markitdown/src/markitdown/_markitdown.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "sorter",
+      "label": "The sorter",
+      "icon": "🔎",
+      "plain": "Looks inside the file to work out what kind it is.",
+      "files": [
+        "packages/markitdown/src/markitdown/_stream_info.py",
+        "packages/markitdown/src/markitdown/_markitdown.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "experts",
+      "label": "Translators",
+      "icon": "🗂️",
+      "plain": "One for each kind of file: Word, Excel, PDF and more.",
+      "files": [
+        "packages/markitdown/src/markitdown/converters"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "tidy",
+      "label": "Tidy up",
+      "icon": "🧹",
+      "plain": "Trims stray spaces and extra blank lines from the result.",
+      "files": [
+        "packages/markitdown/src/markitdown/_markitdown.py"
+      ],
+      "kind": "core"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "door",
+      "to": "sorter",
+      "label": "file"
+    },
+    {
+      "id": "e2",
+      "from": "sorter",
+      "to": "experts",
+      "label": "file type"
+    },
+    {
+      "id": "e3",
+      "from": "experts",
+      "to": "tidy",
+      "label": "plain text"
+    }
+  ],
+  "relies_on": [
+    {
+      "icon": "🎤",
+      "label": "Google speech",
+      "plain": "Recordings are sent to Google to be written out as text.",
+      "evidence": [
+        {
+          "file": "packages/markitdown/src/markitdown/converters/_transcribe_audio.py",
+          "lines": [
+            59,
+            59
+          ],
+          "anchor": "recognizer.recognize_google("
+        }
+      ]
+    },
+    {
+      "icon": "🖼️",
+      "label": "AI captions",
+      "plain": "Optional: an AI service you connect can describe pictures.",
+      "evidence": [
+        {
+          "file": "packages/markitdown/src/markitdown/converters/_image_converter.py",
+          "lines": [
+            71,
+            71
+          ],
+          "anchor": "if llm_client is not None and llm_model is not None:"
+        }
+      ]
+    },
+    {
+      "icon": "☁️",
+      "label": "Microsoft Azure",
+      "plain": "Optional and paid: Microsoft's online service for harder files.",
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            184,
+            184
+          ],
+          "anchor": "| Cost | Local compute only | Billable Azure API calls"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What Mark It Down is",
+      "narration": "Mark It Down is a free tool from Microsoft. It turns everyday files, like Word, Excel, PowerPoint and PDF, into simple text. The main reason is AI: assistants read simple text far more easily than a finished office file.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            9,
+            9
+          ],
+          "anchor": "converting various files to Markdown for use with LLMs"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Four parts",
+      "narration": "The front door takes in a file or a web address. The sorter works out what kind of file it is. Then one of the translators, each an expert in one kind of file, turns it into text. Tidy up cleans the result.",
+      "focus": [
+        "door",
+        "sorter",
+        "experts",
+        "tidy"
+      ],
+      "flow": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "packages/markitdown/src/markitdown/_markitdown.py",
+          "lines": [
+            259,
+            259
+          ],
+          "anchor": "self.register_converter(DocxConverter())"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "Step one: what is this file?",
+      "narration": "Let's follow the Excel file the project uses to test itself. It has two sheets. The sorter checks the ending of the file's name, and also looks inside, in case the name is missing or wrong.",
+      "focus": [
+        "door",
+        "sorter"
+      ],
+      "flow": [
+        "e1"
+      ],
+      "evidence": [
+        {
+          "file": "packages/markitdown/tests/_test_vectors.py",
+          "lines": [
+            35,
+            35
+          ],
+          "anchor": "filename=\"test.xlsx\""
+        },
+        {
+          "file": "packages/markitdown/src/markitdown/_markitdown.py",
+          "lines": [
+            833,
+            833
+          ],
+          "anchor": "result = self._magika.identify_stream(file_stream)"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Step two: find the right expert",
+      "narration": "Next, it asks the translators in turn: can you handle this? The Excel one says yes. It opens the workbook and turns each sheet into a table made of plain text, with the sheet's name as a heading.",
+      "focus": [
+        "experts"
+      ],
+      "flow": [
+        "e2"
+      ],
+      "evidence": [
+        {
+          "file": "packages/markitdown/src/markitdown/_markitdown.py",
+          "lines": [
+            724,
+            724
+          ],
+          "anchor": "_accepts = converter.accepts(file_stream, stream_info, **_kwargs)"
+        },
+        {
+          "file": "packages/markitdown/src/markitdown/converters/_xlsx_converter.py",
+          "lines": [
+            160,
+            164
+          ],
+          "anchor": "md_content += f\"## {s}\\n\""
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Step three: clean text comes out",
+      "narration": "Tidy up trims stray spaces and long runs of blank lines. The two sheets are now one text document, with two headings and two tables. You can paste it into an AI assistant and ask questions about it.",
+      "focus": [
+        "tidy"
+      ],
+      "flow": [
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "packages/markitdown/src/markitdown/_markitdown.py",
+          "lines": [
+            750,
+            756
+          ],
+          "anchor": "re.sub(r\"\\n{3,}\", \"\\n\\n\", res.text_content)"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "Ordinary office files are handled on your own computer. Recordings are different: they are sent to Google to be written out. Describing pictures needs an AI service that you connect. Microsoft's paid online service is optional, for harder files.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            26,
+            26
+          ],
+          "anchor": "Image captioning and speech transcription rely on web-hosted services"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: Mark It Down works out what kind of file you gave it, hands it to the right translator, and gives you simple text that an AI assistant can read. It keeps headings and tables, not the original design.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            9,
+            9
+          ],
+          "anchor": "with a focus on preserving important document structure"
+        }
+      ]
+    }
+  ]
+}

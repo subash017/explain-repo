@@ -1,0 +1,297 @@
+{
+  "repo": {
+    "name": "Whisper",
+    "url": "https://github.com/openai/whisper",
+    "ref": "86098128c0b4f24f0e2aa2994de830614b474227",
+    "tagline": "Turns recorded speech into written text, in many languages."
+  },
+  "components": [
+    {
+      "id": "sound",
+      "label": "Sound prep",
+      "icon": "🎧",
+      "plain": "Turns any recording into one standard picture of the sound.",
+      "files": [
+        "whisper/audio.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "listener",
+      "label": "The listener",
+      "icon": "🧠",
+      "plain": "Hears the sound and guesses the words, one piece at a time.",
+      "files": [
+        "whisper/model.py",
+        "whisper/decoding.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "checker",
+      "label": "Double-check",
+      "icon": "🔍",
+      "plain": "Tries again when a guess looks repetitive or unsure.",
+      "files": [
+        "whisper/transcribe.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "writer",
+      "label": "The writer",
+      "icon": "📝",
+      "plain": "Saves the words as plain text or as timed subtitles.",
+      "files": [
+        "whisper/utils.py"
+      ],
+      "kind": "core"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "sound",
+      "to": "listener",
+      "label": "sound"
+    },
+    {
+      "id": "e2",
+      "from": "listener",
+      "to": "checker",
+      "label": "guess"
+    },
+    {
+      "id": "e3",
+      "from": "checker",
+      "to": "writer",
+      "label": "words"
+    }
+  ],
+  "relies_on": [
+    {
+      "icon": "⬇️",
+      "label": "Trained listener",
+      "plain": "Downloaded once from OpenAI, then kept on your computer.",
+      "evidence": [
+        {
+          "file": "whisper/__init__.py",
+          "lines": [
+            31,
+            31
+          ],
+          "anchor": "\"turbo\": \"https://openaipublic.azureedge.net"
+        }
+      ]
+    },
+    {
+      "icon": "🎞️",
+      "label": "ffmpeg",
+      "plain": "A free sound tool that opens almost any audio file.",
+      "evidence": [
+        {
+          "file": "whisper/audio.py",
+          "lines": [
+            46,
+            46
+          ],
+          "anchor": "\"ffmpeg\","
+        }
+      ]
+    },
+    {
+      "icon": "🎮",
+      "label": "Graphics card",
+      "plain": "Used if there is one; without it, the ordinary processor does the work.",
+      "evidence": [
+        {
+          "file": "whisper/__init__.py",
+          "lines": [
+            131,
+            131
+          ],
+          "anchor": "device = \"cuda\" if torch.cuda.is_available() else \"cpu\""
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What Whisper is",
+      "narration": "Whisper turns recorded speech into written text. It was made by OpenAI, the company behind ChatGPT, and anyone can use it for free. It handles about a hundred languages, and many versions can also translate speech into English.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            8,
+            8
+          ],
+          "anchor": "general-purpose speech recognition model"
+        },
+        {
+          "file": "LICENSE",
+          "lines": [
+            3,
+            3
+          ],
+          "anchor": "Copyright (c) 2022 OpenAI"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Four parts",
+      "narration": "Sound prep turns any recording into one standard picture of the sound. The listener studies that picture and guesses the words. A double-check asks for another try when a guess looks wrong. The writer saves the result.",
+      "focus": [
+        "sound",
+        "listener",
+        "checker",
+        "writer"
+      ],
+      "flow": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "whisper/transcribe.py",
+          "lines": [
+            38,
+            38
+          ],
+          "anchor": "def transcribe("
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "Step one: prepare the sound",
+      "narration": "The project ships with an eleven second clip of President Kennedy, used to test it. Sound prep opens the file, then turns it into a kind of picture showing which pitches are heard at each moment.",
+      "focus": [
+        "sound"
+      ],
+      "flow": [
+        "e1"
+      ],
+      "evidence": [
+        {
+          "file": "tests/test_transcribe.py",
+          "lines": [
+            14,
+            14
+          ],
+          "anchor": "\"jfk.flac\""
+        },
+        {
+          "file": "whisper/transcribe.py",
+          "lines": [
+            139,
+            139
+          ],
+          "anchor": "mel = log_mel_spectrogram(audio, model.dims.n_mels, padding=N_SAMPLES)"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Step two: work out the words",
+      "narration": "The listener takes up to thirty seconds at a time. If nobody has told it the language, it works that out first. Then it writes down the words it hears, including the famous greeting, my fellow Americans.",
+      "focus": [
+        "listener"
+      ],
+      "flow": [
+        "e2"
+      ],
+      "evidence": [
+        {
+          "file": "whisper/transcribe.py",
+          "lines": [
+            151,
+            153
+          ],
+          "anchor": "_, probs = model.detect_language(mel_segment)"
+        },
+        {
+          "file": "tests/test_transcribe.py",
+          "lines": [
+            24,
+            24
+          ],
+          "anchor": "\"my fellow americans\" in transcription"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Step three: check and save",
+      "narration": "Normally, if a guess repeats itself too much or seems unsure, the double-check asks for another try. Then the writer saves the words, as plain text or as subtitles with the time each line is spoken.",
+      "focus": [
+        "checker",
+        "writer"
+      ],
+      "flow": [
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "whisper/transcribe.py",
+          "lines": [
+            208,
+            208
+          ],
+          "anchor": "needs_fallback = True  # too repetitive"
+        },
+        {
+          "file": "whisper/transcribe.py",
+          "lines": [
+            534,
+            534
+          ],
+          "anchor": "choices=[\"txt\", \"vtt\", \"srt\""
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "The trained listener is downloaded from OpenAI the first time, then stays on your computer, so recordings don't have to be sent anywhere. It needs a free sound tool called ffmpeg. A graphics card, the kind built for video games, makes it faster.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "whisper/__init__.py",
+          "lines": [
+            137,
+            137
+          ],
+          "anchor": "checkpoint_file = _download(_MODELS[name], download_root, in_memory)"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: Whisper listens to a recording in short stretches and writes down what was said, on your own computer. One caution from its makers: it can sometimes write words that nobody said, so check anything important.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "model-card.md",
+          "lines": [
+            60,
+            60
+          ],
+          "anchor": "texts that are not actually spoken in the audio input"
+        }
+      ]
+    }
+  ]
+}

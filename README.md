@@ -169,6 +169,11 @@ node scripts/render.mjs   path/to/story.json --repo path/to/repo --out tour.html
 | [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) | [▶ nanoGPT](https://subash017.github.io/explain-repo/examples/nanoGPT/): a computer learns to write like Shakespeare |
 | [karpathy/micrograd](https://github.com/karpathy/micrograd) | [▶ micrograd](https://subash017.github.io/explain-repo/examples/micrograd/): how a computer learns from its mistakes, in a tiny project |
 | [comet-ml/opik](https://github.com/comet-ml/opik) (Python SDK) | [▶ Opik](https://subash017.github.io/explain-repo/examples/opik-python-sdk/): keeping a record of what an AI app did |
+| [ollama/ollama](https://github.com/ollama/ollama) | [▶ Ollama](https://subash017.github.io/explain-repo/examples/ollama/): run ChatGPT-style AI on your own computer |
+| [openai/whisper](https://github.com/openai/whisper) | [▶ Whisper](https://subash017.github.io/explain-repo/examples/whisper/): turning recorded speech into text |
+| [microsoft/markitdown](https://github.com/microsoft/markitdown) | [▶ MarkItDown](https://subash017.github.io/explain-repo/examples/markitdown/): turning office files into text that AI can read |
+| [louislam/uptime-kuma](https://github.com/louislam/uptime-kuma) | [▶ Uptime Kuma](https://subash017.github.io/explain-repo/examples/uptime-kuma/): knowing when your website goes down |
+| [danielgatis/rembg](https://github.com/danielgatis/rembg) | [▶ rembg](https://subash017.github.io/explain-repo/examples/rembg/): removing the background from a photo |
 
 Each one plays with the recorded narrator. Press Play and turn your sound on.
 

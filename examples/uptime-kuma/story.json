@@ -1,0 +1,311 @@
+{
+  "repo": {
+    "name": "Uptime Kuma",
+    "url": "https://github.com/louislam/uptime-kuma",
+    "ref": "392ed9809c179e969df7d689337695e9187dae2f",
+    "tagline": "Watches your websites and tells you when one goes down."
+  },
+  "components": [
+    {
+      "id": "screen",
+      "label": "Control screen",
+      "icon": "🖥️",
+      "plain": "Where you add websites to watch and see how they are doing.",
+      "files": [
+        "src/pages"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "watcher",
+      "label": "The watcher",
+      "icon": "👀",
+      "plain": "Visits each website on a schedule and notes if it answers.",
+      "files": [
+        "server/model/monitor.js",
+        "server/monitor-types"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "diary",
+      "label": "The diary",
+      "icon": "📔",
+      "plain": "Keeps the result of each check, so you can look back.",
+      "files": [
+        "server/model/heartbeat.js",
+        "server/uptime-calculator.js"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "alarm",
+      "label": "The alarm",
+      "icon": "🔔",
+      "plain": "Messages your team when something goes down or comes back.",
+      "files": [
+        "server/notification.js",
+        "server/notification-providers"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "public",
+      "label": "Status page",
+      "icon": "📢",
+      "plain": "A page you can share, so customers see what is working.",
+      "files": [
+        "server/model/status_page.js",
+        "server/routers/status-page-router.js"
+      ],
+      "kind": "core"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "screen",
+      "to": "watcher",
+      "label": "what to watch"
+    },
+    {
+      "id": "e2",
+      "from": "watcher",
+      "to": "diary",
+      "label": "result"
+    },
+    {
+      "id": "e3",
+      "from": "watcher",
+      "to": "alarm",
+      "label": "it changed"
+    },
+    {
+      "id": "e4",
+      "from": "diary",
+      "to": "public",
+      "label": "history"
+    }
+  ],
+  "relies_on": [
+    {
+      "icon": "🏠",
+      "label": "Always-on PC",
+      "plain": "You run it yourself, so it needs a computer that stays on.",
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            7,
+            7
+          ],
+          "anchor": "easy-to-use self-hosted monitoring tool"
+        }
+      ]
+    },
+    {
+      "icon": "💬",
+      "label": "Message service",
+      "plain": "Slack, Telegram, email or others, to carry the alerts to you.",
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            29,
+            29
+          ],
+          "anchor": "Notifications via Telegram, Discord, Gotify, Slack"
+        }
+      ]
+    },
+    {
+      "icon": "🗄️",
+      "label": "Its own storage",
+      "plain": "Settings and history are kept in a folder on that machine.",
+      "evidence": [
+        {
+          "file": "compose.yaml",
+          "lines": [
+            6,
+            6
+          ],
+          "anchor": "./data:/app/data"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What Uptime Kuma is",
+      "narration": "Uptime Kuma watches your websites and online services, and tells you when one stops working. It is free, and you run it on your own machine. Think of a night guard who tries every door, all day and all night.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            7,
+            7
+          ],
+          "anchor": "easy-to-use self-hosted monitoring tool"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Five parts",
+      "narration": "On the control screen you choose what to watch. The watcher visits each website on a schedule. The diary keeps every result. The alarm messages your team. And a status page shows customers what is working right now.",
+      "focus": [
+        "screen",
+        "watcher",
+        "diary",
+        "alarm",
+        "public"
+      ],
+      "flow": [
+        "e1",
+        "e2",
+        "e3",
+        "e4"
+      ],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            32,
+            32
+          ],
+          "anchor": "Multiple status pages"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "Step one: add a website",
+      "narration": "Say you want to watch example dot com, the address the project uses in its own tests. You type it into the control screen. Unless you change it, the watcher will check once every sixty seconds.",
+      "focus": [
+        "screen",
+        "watcher"
+      ],
+      "flow": [
+        "e1"
+      ],
+      "evidence": [
+        {
+          "file": "test/e2e/specs/monitor-list-actions.spec.js",
+          "lines": [
+            24,
+            24
+          ],
+          "anchor": "fill(\"https://example.com\")"
+        },
+        {
+          "file": "src/pages/EditMonitor.vue",
+          "lines": [
+            3329,
+            3329
+          ],
+          "anchor": "    interval: 60,"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Step two: knock on the door",
+      "narration": "Each time, the watcher asks for the page the way a browser would, and times how long the answer takes. A good answer counts as up. An error, or no answer in time, counts as down. The diary notes the result.",
+      "focus": [
+        "watcher",
+        "diary"
+      ],
+      "flow": [
+        "e2"
+      ],
+      "evidence": [
+        {
+          "file": "server/model/monitor.js",
+          "lines": [
+            722,
+            728
+          ],
+          "anchor": "let res = await this.makeAxiosRequest(options);"
+        },
+        {
+          "file": "server/model/monitor.js",
+          "lines": [
+            1152,
+            1152
+          ],
+          "anchor": "await R.store(bean);"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Step three: raise the alarm",
+      "narration": "If the site was up and is now down, the alarm sends a message, to Slack for example. You can ask it to retry a few times first. It normally stays quiet until the site is back, then tells you that too.",
+      "focus": [
+        "alarm"
+      ],
+      "flow": [
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "server/model/monitor.js",
+          "lines": [
+            1507,
+            1511
+          ],
+          "anchor": "(previousBeatStatus === UP && currentBeatStatus === DOWN)"
+        },
+        {
+          "file": "server/model/monitor.js",
+          "lines": [
+            1015,
+            1015
+          ],
+          "anchor": "this.maxretries > 0 && retries < this.maxretries"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "It needs a computer that stays on, because it can't warn you while it is switched off. Alerts travel through a service you already use, like Slack or email. Its settings and history stay in a folder on your machine.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "compose.yaml",
+          "lines": [
+            4,
+            4
+          ],
+          "anchor": "restart: unless-stopped"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: Uptime Kuma keeps checking your websites, writes down every result, and messages your team when something breaks or recovers. So you can hear about a problem before a customer has to tell you.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "server/model/monitor.js",
+          "lines": [
+            1562,
+            1562
+          ],
+          "anchor": "text = \"🔴 Down\";"
+        }
+      ]
+    }
+  ]
+}

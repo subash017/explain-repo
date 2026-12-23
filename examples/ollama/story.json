@@ -1,0 +1,292 @@
+{
+  "repo": {
+    "name": "Ollama",
+    "url": "https://github.com/ollama/ollama",
+    "ref": "4594b8afa0b82a8ba7eccb87d53c16a7a65ef0af",
+    "tagline": "Runs ChatGPT-style AI assistants on your own computer."
+  },
+  "components": [
+    {
+      "id": "desk",
+      "label": "Front desk",
+      "icon": "🛎️",
+      "plain": "Takes your question, typed by you or sent by another app.",
+      "files": [
+        "cmd/cmd.go",
+        "server/routes.go"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "fetcher",
+      "label": "The fetcher",
+      "icon": "📦",
+      "plain": "Downloads the AI you picked and checks nothing is damaged.",
+      "files": [
+        "server/download.go",
+        "server/images.go"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "planner",
+      "label": "The planner",
+      "icon": "🧮",
+      "plain": "Finds room in memory for the AI, and clears it out later.",
+      "files": [
+        "server/sched.go",
+        "discover"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "engine",
+      "label": "The engine",
+      "icon": "🧠",
+      "plain": "Runs the AI and writes the answer bit by bit.",
+      "files": [
+        "llm/llama_server.go",
+        "mlxrunner"
+      ],
+      "kind": "core"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "desk",
+      "to": "fetcher",
+      "label": "get this AI"
+    },
+    {
+      "id": "e2",
+      "from": "fetcher",
+      "to": "planner",
+      "label": "AI is ready"
+    },
+    {
+      "id": "e3",
+      "from": "planner",
+      "to": "engine",
+      "label": "starts"
+    }
+  ],
+  "relies_on": [
+    {
+      "icon": "📚",
+      "label": "Ollama's shelf",
+      "plain": "The online collection the AIs are downloaded from.",
+      "evidence": [
+        {
+          "file": "types/model/name.go",
+          "lines": [
+            39,
+            39
+          ],
+          "anchor": "defaultHost           = \"registry.ollama.ai\""
+        }
+      ]
+    },
+    {
+      "icon": "💾",
+      "label": "Room to run",
+      "plain": "Each AI takes disk space and memory; bigger ones need more.",
+      "evidence": [
+        {
+          "file": "server/sched.go",
+          "lines": [
+            356,
+            356
+          ],
+          "anchor": "s.updateFreeSpace(gpus)"
+        }
+      ]
+    },
+    {
+      "icon": "☁️",
+      "label": "Ollama's cloud",
+      "plain": "Optional: some AIs run on Ollama's computers instead of yours.",
+      "evidence": [
+        {
+          "file": "envconfig/config.go",
+          "lines": [
+            344,
+            344
+          ],
+          "anchor": "Disable Ollama cloud features (remote inference and web search)"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What Ollama is",
+      "narration": "Ollama lets you run AI assistants, the kind behind ChatGPT, on your own computer. You pick a freely available AI, it downloads it, and you start chatting. With an AI that runs on your machine, your questions can stay there.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            9,
+            9
+          ],
+          "anchor": "Start building with open models"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Four parts",
+      "narration": "The front desk takes your question. The fetcher downloads the AI you picked, if you don't have it yet. The planner finds room for it in your computer's memory. The engine runs the AI and writes the answer.",
+      "focus": [
+        "desk",
+        "fetcher",
+        "planner",
+        "engine"
+      ],
+      "flow": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "server/routes.go",
+          "lines": [
+            3098,
+            3098
+          ],
+          "anchor": "func (s *Server) ChatHandler(c *gin.Context) {"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "Step one: get the AI",
+      "narration": "Let's use the example from its own instructions: an AI called Gemma, and the question, why is the sky blue? If Gemma isn't on your computer yet, the fetcher downloads it and checks that every piece arrived undamaged.",
+      "focus": [
+        "desk",
+        "fetcher"
+      ],
+      "flow": [
+        "e1"
+      ],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            99,
+            99
+          ],
+          "anchor": "Why is the sky blue?"
+        },
+        {
+          "file": "server/images.go",
+          "lines": [
+            1301,
+            1301
+          ],
+          "anchor": "fn(api.ProgressResponse{Status: \"verifying sha256 digest\"})"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Step two: make room",
+      "narration": "The planner looks at how much free memory your computer has, and at any graphics card, a chip that speeds this up. Then it loads Gemma. If other AIs are taking up the space, it can clear one out.",
+      "focus": [
+        "planner"
+      ],
+      "flow": [
+        "e2",
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "server/sched.go",
+          "lines": [
+            334,
+            340
+          ],
+          "anchor": "gpus = s.getGpuFn(ctx, runnersSnapshot)"
+        },
+        {
+          "file": "server/sched.go",
+          "lines": [
+            400,
+            400
+          ],
+          "anchor": "resetting model to expire immediately to make room"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Step three: the answer appears",
+      "narration": "The engine writes the answer a little at a time, and you see it as it is written. Afterwards Gemma stays loaded for five minutes, in case you ask something else. Then the planner frees the memory.",
+      "focus": [
+        "engine",
+        "desk",
+        "planner"
+      ],
+      "evidence": [
+        {
+          "file": "server/routes.go",
+          "lines": [
+            2685,
+            2691
+          ],
+          "anchor": "func streamResponse(c *gin.Context, ch chan any) {"
+        },
+        {
+          "file": "envconfig/config.go",
+          "lines": [
+            130,
+            130
+          ],
+          "anchor": "keepAlive = 5 * time.Minute"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "You need the internet to download an AI, and enough disk space and memory to run it. A graphics card helps a lot. Ollama also offers AIs that run on its own computers. With those, your questions do leave your machine.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "server/cloud_proxy.go",
+          "lines": [
+            29,
+            29
+          ],
+          "anchor": "defaultCloudProxyBaseURL       = \"https://ollama.com:443\""
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: Ollama downloads an AI, fits it into your computer's memory, and passes your questions and its answers back and forth. Other apps can use it too, so a team can build on an AI they run themselves.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            58,
+            58
+          ],
+          "anchor": "connect Ollama to your existing agents or applications"
+        }
+      ]
+    }
+  ]
+}

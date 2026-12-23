@@ -1,0 +1,285 @@
+{
+  "repo": {
+    "name": "rembg",
+    "url": "https://github.com/danielgatis/rembg",
+    "ref": "843e5a8571e625c2c4e80de211e266495e708427",
+    "tagline": "Removes the background from a photo, on your own computer."
+  },
+  "components": [
+    {
+      "id": "intake",
+      "label": "Photo intake",
+      "icon": "📷",
+      "plain": "Opens the photo and turns it the right way up.",
+      "files": [
+        "rembg/bg.py",
+        "rembg/commands/i_command.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "spotter",
+      "label": "The spotter",
+      "icon": "🧠",
+      "plain": "Decides which parts of the photo are the subject.",
+      "files": [
+        "rembg/sessions",
+        "rembg/session_factory.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "cutter",
+      "label": "The cutter",
+      "icon": "✂️",
+      "plain": "Keeps the subject and makes everything else see-through.",
+      "files": [
+        "rembg/bg.py"
+      ],
+      "kind": "core"
+    },
+    {
+      "id": "finish",
+      "label": "Finishing",
+      "icon": "🎨",
+      "plain": "Optional extras: cleaner edges or a new background color.",
+      "files": [
+        "rembg/matting.py",
+        "rembg/bg.py"
+      ],
+      "kind": "core"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "intake",
+      "to": "spotter",
+      "label": "photo"
+    },
+    {
+      "id": "e2",
+      "from": "spotter",
+      "to": "cutter",
+      "label": "outline"
+    },
+    {
+      "id": "e3",
+      "from": "cutter",
+      "to": "finish",
+      "label": "cutout"
+    }
+  ],
+  "relies_on": [
+    {
+      "icon": "⬇️",
+      "label": "Trained spotter",
+      "plain": "About one gigabyte, downloaded the first time you use it.",
+      "evidence": [
+        {
+          "file": "rembg/sessions/bria_rmbg.py",
+          "lines": [
+            67,
+            67
+          ],
+          "anchor": "releases/download/v0.0.0/bria-rmbg-2.0.onnx"
+        }
+      ]
+    },
+    {
+      "icon": "📄",
+      "label": "Paid license",
+      "plain": "The standard spotter needs a paid agreement for business use.",
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            551,
+            551
+          ],
+          "anchor": "requires a paid agreement for commercial use"
+        }
+      ]
+    },
+    {
+      "icon": "🎮",
+      "label": "Graphics card",
+      "plain": "Optional. It works without one, but more slowly.",
+      "evidence": [
+        {
+          "file": "rembg/sessions/base.py",
+          "lines": [
+            43,
+            43
+          ],
+          "anchor": "return [\"CUDAExecutionProvider\", \"CPUExecutionProvider\"]"
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "what",
+      "title": "What it is",
+      "narration": "This project's name is short for remove background, and that is what it does. Give it a photo, and it gives back just the subject, with everything behind it gone. It's handy for product photos, profile pictures and posters.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            6,
+            6
+          ],
+          "anchor": "Rembg is a tool to remove image backgrounds"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "parts",
+      "title": "Four parts",
+      "narration": "Photo intake opens the picture and turns it the right way up. The spotter decides which parts are the subject. The cutter keeps those and clears the rest. Finishing is optional: cleaner edges, or a new background color.",
+      "focus": [
+        "intake",
+        "spotter",
+        "cutter",
+        "finish"
+      ],
+      "flow": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "rembg/bg.py",
+          "lines": [
+            387,
+            387
+          ],
+          "anchor": "masks = session.predict(img, *args, **kwargs)"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kind": "example",
+      "title": "Step one: open the photo",
+      "narration": "Let's follow one of the project's own sample photos: a white tiger lying in front of dark green leaves. Photo intake opens it. Phones sometimes save pictures sideways, so it turns those upright before anything else.",
+      "focus": [
+        "intake"
+      ],
+      "flow": [
+        "e1"
+      ],
+      "evidence": [
+        {
+          "file": "rembg/bg.py",
+          "lines": [
+            365,
+            367
+          ],
+          "anchor": "img = fix_image_orientation(img)"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kind": "example",
+      "title": "Step two: find the tiger",
+      "narration": "The spotter has learned what a main subject usually looks like. It works on a resized copy of the photo and paints a stencil: white where it sees tiger, black where it sees leaves, and gray where it isn't sure.",
+      "focus": [
+        "spotter"
+      ],
+      "flow": [
+        "e2"
+      ],
+      "evidence": [
+        {
+          "file": "rembg/sessions/bria_rmbg.py",
+          "lines": [
+            29,
+            35
+          ],
+          "anchor": "(1024, 1024)"
+        },
+        {
+          "file": "rembg/sessions/bria_rmbg.py",
+          "lines": [
+            44,
+            46
+          ],
+          "anchor": "mask = mask.resize(img.size, Image.Resampling.LANCZOS)"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kind": "example",
+      "title": "Step three: cut it out",
+      "narration": "The cutter lays that stencil over the original photo. Tiger stays, leaves become see-through. The result is saved as a new picture that you can place on any background, and your original photo isn't touched.",
+      "focus": [
+        "cutter"
+      ],
+      "flow": [
+        "e2",
+        "e3"
+      ],
+      "evidence": [
+        {
+          "file": "rembg/bg.py",
+          "lines": [
+            131,
+            133
+          ],
+          "anchor": "cutout = Image.composite(img, empty, mask)"
+        },
+        {
+          "file": "rembg/bg.py",
+          "lines": [
+            462,
+            462
+          ],
+          "anchor": "cutout.save(bio, \"PNG\")"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kind": "relies_on",
+      "title": "What it relies on",
+      "narration": "The spotter is a download of about one gigabyte, one time only. After that, photos stay on your computer unless you pick an online option. Watch the license: the standard spotter needs a paid agreement for business use.",
+      "focus": [
+        "spotter"
+      ],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            551,
+            551
+          ],
+          "anchor": "At ~1.02 GB it is the largest local model"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kind": "recap",
+      "title": "In one sentence",
+      "narration": "In one sentence: it finds the subject of a photo, cuts around it, and hands you a clean cutout, on your own computer. If it's for business, choose a spotter whose license allows that. Others are included.",
+      "focus": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "lines": [
+            551,
+            551
+          ],
+          "anchor": "check the linked source before using any model commercially"
+        }
+      ]
+    }
+  ]
+}
