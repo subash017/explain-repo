@@ -14,6 +14,8 @@ No API keys. No account. The voice runs on your own computer.
 
 ![explain-repo explaining nanoGPT](docs/demo.gif)
 
+[**Watch the full video with sound**](docs/demo.mp4)
+
 [Install](#install) · [Examples](#examples)
 
 </div>
@@ -168,7 +170,7 @@ node scripts/render.mjs   path/to/story.json --repo path/to/repo --out tour.html
 | [karpathy/micrograd](https://github.com/karpathy/micrograd) | [▶ micrograd](https://subash017.github.io/explain-repo/examples/micrograd/): how a computer learns from its mistakes, in a tiny project |
 | [comet-ml/opik](https://github.com/comet-ml/opik) (Python SDK) | [▶ Opik](https://subash017.github.io/explain-repo/examples/opik-python-sdk/): keeping a record of what an AI app did |
 
-These preview pages use your browser's built-in voice; versions with the recorded narrator are coming.
+Each one plays with the recorded narrator. Press Play and turn your sound on.
 
 **Made a tour of a well-known repo?** Open a PR adding it to `examples/`.
 

@@ -37,6 +37,82 @@ export function planVoice(story, existing, voiceId) {
 // wordTimings lives in timeline.mjs so the tour page can share it.
 export { wordTimings } from './timeline.mjs';
 
+// Quiet stretches of at least 80 ms, as [start, end] seconds, judged against the loudest 10 ms.
+export function findPauses(samples, rate) {
+  const n = Math.max(1, Math.round(rate / 100));
+  const rms = [];
+  for (let i = 0; i < samples.length; i += n) {
+    const end = Math.min(samples.length, i + n);
+    let sum = 0;
+    for (let j = i; j < end; j++) sum += samples[j] * samples[j];
+    rms.push(Math.sqrt(sum / (end - i)));
+  }
+  const quiet = rms.reduce((a, b) => Math.max(a, b), 0) * 0.03;
+  const out = [];
+  for (let i = 0; i < rms.length; i++) {
+    if (rms[i] > quiet) continue;
+    const from = i;
+    while (i < rms.length && rms[i] <= quiet) i++;
+    if (i - from >= 8) out.push([(from * n) / rate, Math.min(samples.length, i * n) / rate]);
+  }
+  return out;
+}
+
+// Word start times that follow the real audio. Punctuation is matched to the pauses that were
+// actually spoken; words between two matched pauses are spread by length. The match is the one
+// whose stretches of speech are closest to the length their words should take.
+export function alignWords(text, samples, rate) {
+  const total = samples.length / rate;
+  const plain = wordTimings(text, total);
+  if (plain.length < 2) return plain;
+  const pauses = findPauses(samples, rate);
+  const lead = pauses.length && pauses[0][0] === 0 ? pauses.shift()[1] : 0;
+  const tail = pauses.length && total - pauses.at(-1)[1] < 0.02 ? pauses.pop()[0] : total;
+  const words = plain.map((x) => x.w);
+  const acc = [0];
+  for (const w of words) acc.push(acc.at(-1) + (w.match(/\p{L}|\p{N}/gu) || []).length + 2);
+  const silent = [0];
+  for (const [a, b] of pauses) silent.push(silent.at(-1) + b - a);
+  const perUnit = (tail - lead - silent.at(-1)) / acc.at(-1);
+  if (!(perUnit > 0)) return plain;
+
+  // Break points: after word k-1. Missing a full stop is unlikely, missing a comma is common.
+  const breaks = [{ k: 0, skip: 0 }];
+  for (let k = 1; k < words.length; k++) {
+    if (/[.!?]["'”’)]*$/.test(words[k - 1])) breaks.push({ k, skip: 1 });
+    else if (/[,;:—–)]["'”’]*$/.test(words[k - 1])) breaks.push({ k, skip: 0.15 });
+  }
+  breaks.push({ k: words.length, skip: 0 });
+  const marks = [[lead, lead], ...pauses, [tail, tail]];
+  const B = breaks.length, M = marks.length;
+  const best = Array.from({ length: B }, () => Array(M).fill(null));
+  best[0][0] = { cost: 0 };
+  for (let i = 1; i < B; i++) for (let j = 1; j < M; j++) {
+    if ((i === B - 1) !== (j === M - 1)) continue;
+    let missed = 0;
+    for (let i0 = i - 1; i0 >= 0; i0--) {
+      for (let j0 = j - 1; j0 >= 0; j0--) {
+        if (!best[i0][j0]) continue;
+        const inner = silent[j - 1] - silent[j0]; // pauses inside this stretch, not at a break
+        const spoken = marks[j][0] - marks[j0][1] - inner;
+        const want = (acc[breaks[i].k] - acc[breaks[i0].k]) * perUnit;
+        const cost = best[i0][j0].cost + (spoken - want) ** 2 / want + missed + inner;
+        if (!best[i][j] || cost < best[i][j].cost) best[i][j] = { cost, i0, j0 };
+      }
+      missed += breaks[i0].skip;
+    }
+  }
+  const out = [];
+  for (let i = B - 1, j = M - 1; best[i][j]?.i0 !== undefined;) {
+    const { i0, j0 } = best[i][j];
+    const from = marks[j0][1], span = marks[j][0] - from;
+    const a = breaks[i0].k, b = breaks[i].k;
+    for (let k = a; k < b; k++) out[k] = { w: words[k], t: Math.round((from + ((acc[k] - acc[a]) / (acc[b] - acc[a])) * span) * 1000) / 1000 };
+    i = i0; j = j0;
+  }
+  return out.length === words.length ? out : plain;
+}
+
 export function floatToInt16(f32) {
   const out = new Int16Array(f32.length);
   for (let i = 0; i < f32.length; i++) {
@@ -176,7 +252,7 @@ async function main() {
         hash: narrationHash(voiceId, s.narration),
         duration,
         mp3: encodeMp3(audio.audio, rate, Mp3Encoder).toString('base64'),
-        words: wordTimings(s.narration, duration),
+        words: alignWords(s.narration, audio.audio, rate),
       };
       result.scenes[s.id] = entry;
       writeJsonAtomic(out, result);

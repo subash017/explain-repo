@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { narrationHash, planVoice, wordTimings } from '../scripts/voice.mjs';
+import { alignWords, narrationHash, planVoice, wordTimings } from '../scripts/voice.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, 'fixture');
@@ -144,4 +144,26 @@ test('a failed voice download says so plainly; other failures keep their reason'
   const bad = runVoice(dir, path.join(dir, 'voice.json'), 'bad');
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /ERROR voice: .*unsupported dtype "q3".* — the tour will render with captions only/);
+});
+
+test('words follow the pauses that were really spoken', () => {
+  const rate = 8000;
+  // 0.4 s quiet, "One two three." 1 s, 1 s quiet, "Four five six." 1 s, 0.4 s quiet
+  const samples = new Float32Array(rate * 3.8);
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    if ((t >= 0.4 && t < 1.4) || (t >= 2.4 && t < 3.4)) samples[i] = 0.5 * Math.sin(i);
+  }
+  const words = alignWords('One two three. Four five six.', samples, rate);
+  assert.deepEqual(words.map((x) => x.w), ['One', 'two', 'three.', 'Four', 'five', 'six.']);
+  assert.ok(Math.abs(words[0].t - 0.4) < 0.03);
+  assert.ok(words[2].t < 1.4);
+  assert.ok(Math.abs(words[3].t - 2.4) < 0.03, `Four at ${words[3].t}`);
+});
+test('audio with no pauses or no sound still gives every word an increasing time', () => {
+  for (const level of [0, 0.5]) {
+    const words = alignWords('One, two. Three four', new Float32Array(16000).fill(level), 8000);
+    assert.equal(words.length, 4);
+    words.slice(1).forEach((x, i) => assert.ok(x.t > words[i].t));
+  }
 });
